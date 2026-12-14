@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# 공유 헬퍼: 릴리즈된 버전이 설치된 버전보다 높으면 새 버전으로 옮기고, 다시 켜라고 알린다.
+# 공유 헬퍼: 릴리즈된 버전이 설치된 버전보다 높으면 새 버전으로 옮기고, 새 지침을 복사하고,
+# /reload-plugins 를 입력하라고 알린다.
 # 소비자는 hooks/update_check_sessionstart.sh 다.
 #
 # 버전은 marketplace.json 의 플러그인 항목에만 적고, 배포는 release 브랜치를 옮기는 push 다. main 에
@@ -32,11 +33,17 @@
 #   훅 제한 150초(hooks.json) 안에 든다. 시간 초과도 다른 실패와 같이 update.stuck 에 적는다 —
 #   늘 멈추는 망에서 startup 마다 최대 120초를 기다리지 않게 한다.
 #
-# 옮긴 뒤에는 반드시 다시 켜라고 말한다. `claude plugin update` 의 도움말이 "restart required to
-# apply" 라고 적고 있다. 실패했으면 다시 켜도 새 버전이 안 실리므로, 실패 사실과 직접 실행할 명령을
+# - 설치 기록의 버전이 바뀐 것을 확인한 뒤에만 새 버전 폴더의 scaffold.sh 를 실행해 지침을 복사한다. 이
+#   세션의 scaffold.sh 는 이전 버전 폴더에서 실행되기 때문이다. 이전 버전이 나중에 되돌려 쓰지 않게 하는
+#   장치는 scaffold.sh 의 [newer-install] 이다. 복사 실패는 갱신 실패로 적지 않는다. 다음 세션이 복사한다.
+#   8초 상한을 더해도 훅 제한 150초 안에 든다.
+#
+# 옮긴 뒤에는 /reload-plugins 를 입력하라고 말한다. 스킬과 훅은 그 명령으로, CLAUDE.md 로 싣는 지침은
+# /compact 나 /clear 뒤에 새 버전이 된다(2026-12-14 사용자 지시). 실패했으면 실패 사실과 직접 실행할 명령을
 # 낸다. 첫 줄 형식은 kw-control-tower 와 같아, 두 플러그인이 한 세션에 함께 안내해도 같은 종류로
 # 읽힌다. 알릴 것이 없으면 아무것도 출력하지 않는다.
 . "${BASH_SOURCE[0]%/*}/_json_valid.sh"   # 파이썬 인터프리터 고르기
+. "${BASH_SOURCE[0]%/*}/_scaffold_common.sh"   # 설치 기록의 플러그인 폴더 읽기
 
 # $1=설정 홈. "설치 키|설치된 버전|원격 주소|ref|autoUpdate 끔|등록에 ref 를 채울지|사본의 버전|옮길지" 한 줄을 낸다.
 # 배포처 이름은 PC 마다 다를 수 있으므로 이름을 박지 않고 접두사로 찾는다.
@@ -122,7 +129,8 @@ _uc_remote_head() {
 # $1=설정 홈(~/.claude). 사용자에게 보일 줄을 stdout 으로 낸다. 어느 분기에서도 0 으로 끝난다 —
 # 갱신 확인이 세션 시작을 막지 않는다.
 ensure_install_current() {
-  local home="$1" rec id ver url ref au fix rel behind name dir refs="" head="" clone rc bin kdir seen root restart=0 notes="" lock tmo got today err late=0 step="" pinned="" old cmd
+  local home="$1" rec id ver url ref au fix rel behind name dir refs="" head="" clone rc bin kdir seen root restart=0 notes="" lock tmo got today err late=0 step="" pinned="" old cmd new out crc
+  local later="원칙과 금지 표현 목록은 /compact 나 /clear 뒤, 또는 다음 세션에서 적용된다."
   [ -f "$home/plugins/installed_plugins.json" ] || return 0
   rec="$(_uc_record "$home")" || return 0
   IFS='|' read -r id ver url ref au fix rel behind <<< "$rec"
@@ -141,10 +149,10 @@ ensure_install_current() {
   if [ -n "$ver" ] && [ "$seen" != "$ver" ] && case "$seen" in *.*.*) true ;; *) false ;; esac; then
     root="${CLAUDE_PLUGIN_ROOT:-}"; root="${root%/}"; root="${root##*/}"; root="${root##*\\}"
     notes="자동 갱신이 설치본을 옮겼다($seen → $ver). 이 세션에 새 버전이 적용되어 있다."
-    # --plugin-dir 로 실행한 세션은 폴더 이름이 버전이 아니므로 다시 켜라고 하지 않는다.
+    # --plugin-dir 로 실행한 세션은 폴더 이름이 버전이 아니므로 /reload-plugins 를 안내하지 않는다.
     case "$root" in
       "$ver") ;;
-      *.*.*) restart=1; notes="자동 갱신이 설치본을 옮겼다($seen → $ver). 이 세션은 옛 버전으로 실행된다." ;;
+      *.*.*) restart=1; notes="자동 갱신이 설치본을 옮겼다($seen → $ver). 이 세션은 아직 옛 버전으로 실행된다. $later" ;;
     esac
   fi
   [ -z "$ver" ] || printf '%s\n' "$ver" > "$kdir/update.seen"
@@ -226,7 +234,18 @@ $pinned"
           restart=1
           printf '%s\n' "$ver" > "$kdir/update.seen"
           notes="${notes:+$notes
-}새 버전으로 옮겼다($old → $ver). 클로드 코드는 켤 때 플러그인을 읽으므로 이 세션은 옛 버전으로 실행된다."
+}새 버전으로 옮겼다($old → $ver)."
+          new="$(installed_path "$home" || true)"; out=""; crc=0
+          if [ -f "$new/scripts/scaffold.sh" ]; then
+            out="$(CLAUDE_PLUGIN_ROOT="$new" ${tmo:+timeout 8} bash "$new/scripts/scaffold.sh" 2>/dev/null)" || crc=$?
+          else crc=1; fi
+          case "$out" in *"[disciplined-coder] ERROR"*|*"[disciplined-coder] WARNING: source not found"*) crc=1 ;; esac
+          if [ "$crc" -eq 0 ]; then notes="$notes $later"
+          else notes="$notes 새 원칙과 금지 표현 목록은 복사하지 못했다. 다음 세션에서 다시 복사한다."; fi
+          # 새 버전의 scaffold.sh 가 사용자 파일을 고쳤다고 낸 줄과 오류 줄만 옮긴다. 나머지 알림은 이 세션의 scaffold.sh 가 이미 냈다.
+          out="$(printf '%s\n' "$out" | grep -E '^\[disciplined-coder\] ERROR|^🔵.*사본|^  .*\(사본: ' || true)"
+          [ -z "$out" ] || notes="$notes
+$out"
         fi
       else
         printf '%s\n' "$today" > "$kdir/update.stuck"
@@ -249,7 +268,7 @@ $pinned"
   fi
 
   [ -n "$notes" ] || return 0
-  if [ "$restart" -eq 1 ]; then echo "disciplined-coder: 다시 켜야 새 버전이 적용됩니다."
+  if [ "$restart" -eq 1 ]; then echo "disciplined-coder: /reload-plugins 를 입력하면 새 버전이 적용됩니다. 다시 켜지 않아도 됩니다."
   else echo "disciplined-coder: 플러그인 버전 알림"; fi
   printf '%s\n' "$notes"
   return 0

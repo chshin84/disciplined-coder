@@ -15,6 +15,29 @@ SCAFFOLD_REFS="skills/managing-docs/SKILL.md=managing-docs/SKILL.md skills/manag
 # update.seen 과 update.stuck 은 hooks/update_check_sessionstart.sh 가 쓰는 갱신 확인 기록이다.
 # reviews 는 lens-review 가 다른 프로젝트의 전달 문서를 검진한 기록을 두는 폴더다(managing-docs 「기록 파일 이름 규칙」).
 SCAFFOLD_WHITELIST="$SCAFFOLD_FILES managing-docs lens-review reviews backups plugin-notice.skip update.seen update.stuck"
+# $1=설정 홈. 설치 기록(installed_plugins.json)이 가리키는 우리 플러그인 폴더를 낸다. 호출자가 _json_valid.sh 를 source 한다.
+installed_path() {
+  json_run '
+import json,sys,io
+for k,v in json.load(io.open(sys.argv[1],encoding="utf-8")).get("plugins",{}).items():
+    if k.startswith("disciplined-coder@") and v:
+        sys.stdout.write(str(v[0].get("installPath") or "").replace(chr(92),"/")); break
+' "$1/plugins/installed_plugins.json" 2>/dev/null
+}
+# $1=설정 홈, $2=실행 중인 플러그인 폴더. 설치 기록이 같은 캐시의 다른 버전 폴더를 가리키면 그 폴더를 낸다.
+# --plugin-dir 로 실행한 저장소는 캐시의 버전 폴더가 아니므로 아무것도 내지 않는다.
+# 대부분의 세션은 기록과 실행 폴더가 같으므로, 파이썬을 실행하기 전에 글자 비교로 먼저 끝낸다.
+newer_installed_root() {
+  local root="${2//\\//}" rec new
+  root="${root%/}"
+  case "${root%/*}" in */disciplined-coder) ;; *) return 0 ;; esac
+  [ -f "$1/plugins/installed_plugins.json" ] || return 0
+  rec="$(<"$1/plugins/installed_plugins.json")"; rec="${rec//\\\\//}"
+  case "$rec" in *"/disciplined-coder/${root##*/}\""*) return 0 ;; esac
+  new="$(installed_path "$1")" || return 0
+  [ -f "$new/scripts/scaffold.sh" ] && [ "$new/.." -ef "$root/.." ] && [ ! "$new" -ef "$root" ] || return 0
+  printf '%s' "$new"
+}
 scaffold_hygiene() {  # $1=KDIR
   local kdir="$1" f b w keep
   for f in "$kdir"/*; do

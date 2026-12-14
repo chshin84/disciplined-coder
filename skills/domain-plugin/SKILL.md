@@ -14,7 +14,7 @@ Claude Code 플러그인과 마켓플레이스를 만들고 배포할 때 따를
 
 플러그인은 다른 사용자 PC로 배포되므로, 설정값을 잘못 적으면 새 커밋이 반영되지 않거나 스킬이 열리지 않는다.
 
-**version 정책** — 언제 사용자 PC를 업데이트할지 먼저 정하고 그에 맞춰 `version`을 다뤄라. 업데이트는 Claude Code를 다시 켜야 적용되므로, 커밋마다 배포하면 사용자가 자주 다시 켜야 한다.
+**version 정책** — 언제 사용자 PC를 업데이트할지 먼저 정하고 그에 맞춰 `version`을 다뤄라. 업데이트는 사용자가 `/reload-plugins`를 입력하거나 Claude Code를 다시 켜야 적용되므로, 커밋마다 배포하면 그 안내가 잦아진다.
 
 - **릴리즈할 때만 업데이트:** 사용자가 여럿이면 이 방식을 써라. `marketplace.json`의 플러그인 항목에만 `version`을 적고, 사용자의 마켓플레이스 등록이 `release` 브랜치를 받게 하라. 버전만 올린 커밋을 따로 만들고 `release`를 그 커밋으로 옮겨 배포하라. `plugin.json`의 값이 우선하므로 거기에는 적지 마라. 버전을 올리지 않으면 새 커밋이 배포되지 않는다([plugins-reference의 Version management](https://code.claude.com/docs/en/plugins-reference#version-management)).
 - **커밋마다 업데이트:** 혼자 쓰며 자주 고치는 플러그인이면 두 파일 모두 `version`을 비워라. Claude Code가 커밋 번호를 버전으로 쓴다.
