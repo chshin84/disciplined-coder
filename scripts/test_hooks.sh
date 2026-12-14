@@ -399,7 +399,7 @@ check "hooks.json 명령 경로가 모두 실재한다" "[ -z \"\$missing\" ]"
 [ -n "$missing" ] && echo "    없는 파일:$missing"
 
 # 남는 훅 목록은 이 배열 하나다. 개수를 따로 적지 않고 배열과 배선의 연결 목록을 통째로 대조한다.
-KEEP_HOOKS=(scaffold.sh update_check_sessionstart.sh spec_gate_sessionstart.sh readonly_pretooluse.sh
+KEEP_HOOKS=(scaffold.sh update_check_sessionstart.sh copy_rules_sessionstart.sh spec_gate_sessionstart.sh readonly_pretooluse.sh
             spec_review_posttooluse.sh doc_word_posttooluse.sh reply_reminder_userpromptsubmit.sh stop_gates.sh)
 WIRED_LIST="$(json_run 'import json,sys; d=json.load(open(sys.argv[1],encoding="utf-8"))["hooks"]; print("\n".join(h["command"].rsplit("/",1)[-1].rstrip("\"") for ev in d.values() for g in ev for h in g["hooks"]))' "$HJ" | tr -d '\r' | sort)"
 KEEP_LIST="$(printf '%s\n' "${KEEP_HOOKS[@]}" | sort)"
@@ -408,6 +408,7 @@ check "hooks.json 연결 수가 남는 훅 목록과 같다" "[ \"\$WIRED_LIST\"
 
 ssm() { json_run 'import json,sys; d=json.load(sys.stdin)["hooks"]["SessionStart"]; print([g.get("matcher","") for g in d for h in g["hooks"] if sys.argv[1] in h["command"]][0])' "$1" < "$HJ"; }
 check "갱신 확인은 startup 에서만 실행한다"   "[ \"\$(ssm update_check_sessionstart.sh)\" = 'startup' ]"
+check "지침 복사 대기는 세션을 기다리게 하지 않는다" "json_run 'import json,sys; d=json.load(open(sys.argv[1],encoding=\"utf-8\"))[\"hooks\"][\"SessionStart\"]; sys.exit(0 if [h.get(\"async\") for g in d for h in g[\"hooks\"] if \"copy_rules\" in h[\"command\"]]==[True] else 1)' '$HJ'"
 check "세션 시작 표시는 startup 에 실행한다"  "ssm spec_gate_sessionstart.sh | grep -qw startup"
 check "스캐폴드는 compact 에 실행하지 않는다" "! ssm scaffold.sh | grep -qw compact"
 

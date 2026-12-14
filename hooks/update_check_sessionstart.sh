@@ -16,7 +16,7 @@ MSG="$(ensure_install_current "$(resolve_home claude 2>/dev/null)")"
 # 옮겼으면 /reload-plugins 를 안내하게 하고, 옮기지 못했으면 적힌 명령을 대신 실행할지 묻게 한다.
 CTX="$MSG
 이 알림을 사용자의 첫 요청에 답하기 전에 먼저 전하라."
-case "$MSG" in *"/reload-plugins 를 입력하면"*) CTX="$CTX /reload-plugins 를 입력해 달라고 안내하라. 이 업데이트 때문에 Claude Code 를 다시 켜라고 하지 마라." ;; esac
+case "$MSG" in *"/reload-plugins 를 입력해 주십시오"*) CTX="$CTX /reload-plugins 를 입력해 달라고 안내하라. 이 업데이트 때문에 Claude Code 를 다시 켜라고 하지 마라." ;; esac
 case "$MSG" in *"직접 실행하라"*) CTX="$CTX 적힌 명령을 대신 실행할지 물어라." ;; esac
 printf '{"systemMessage":"%s","hookSpecificOutput":{"hookEventName":"SessionStart","additionalContext":"%s"}}\n' \
   "$(escape_for_json "$MSG")" "$(escape_for_json "$CTX")"

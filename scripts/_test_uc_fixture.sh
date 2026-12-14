@@ -17,7 +17,7 @@ ${3:-}
 case "\$1 \$2 \$3" in
   "plugin marketplace update")
     [ -f "$1/noclone" ] && exit 0
-    r=HEAD; grep -q '"ref": "release"' "$1/.claude/plugins/known_marketplaces.json" && r=release
+    r=HEAD; grep -q '"ref": "release_AX"' "$1/.claude/plugins/known_marketplaces.json" && r=release_AX
     git -C "$1/$UC_M" fetch -q origin "\$r" && git -C "$1/$UC_M" reset -q --hard FETCH_HEAD ;;
   "plugin update "*)
     [ -f "$1/nomove" ] && exit 0
@@ -32,8 +32,8 @@ uc_commit() {  # $1=HOME $2=버전. origin 의 main 에 그 버전을 적은 커
   printf '{ "name": "chshin-tools", "plugins": [ { "name": "disciplined-coder", "version": "%s" } ] }\n' "$2" > "$1/origin/.claude-plugin/marketplace.json"
   git -C "$1/origin" add -A; git -C "$1/origin" -c user.email=t@t -c user.name=t commit -q --allow-empty -m "$2"
 }
-# $1=HOME $2=설치된 버전이자 사본의 버전 $3=claude 스텁 종료 코드 $4=release 의 버전(비면 release 브랜치가 없다)
-# $5=등록의 ref(비면 없음). main 에는 release 뒤에 릴리즈하지 않은 커밋이 하나 더 있다.
+# $1=HOME $2=설치된 버전이자 사본의 버전 $3=claude 스텁 종료 코드 $4=release_AX 의 버전(비면 release_AX 브랜치가 없다)
+# $5=등록의 ref(비면 없음). main 에는 release_AX 뒤에 릴리즈하지 않은 커밋이 하나 더 있다.
 uc_fixture() {
   local ref=""
   mkdir -p "$1/.claude/plugins/marketplaces"
@@ -41,7 +41,7 @@ uc_fixture() {
   git init -q "$1/origin"; git -C "$1/origin" symbolic-ref HEAD refs/heads/main
   uc_commit "$1" "$2"
   git clone -q "$1/origin" "$1/$UC_M"
-  if [ -n "${4:-}" ]; then [ "$4" = "$2" ] || uc_commit "$1" "$4"; git -C "$1/origin" branch release; fi
+  if [ -n "${4:-}" ]; then [ "$4" = "$2" ] || uc_commit "$1" "$4"; git -C "$1/origin" branch release_AX; fi
   uc_commit "$1" "${4:-$2}"
   printf '{ "version": 2, "plugins": { "disciplined-coder@chshin-tools": [ { "scope": "user", "version": "%s" } ] } }\n' "$2" > "$1/.claude/plugins/installed_plugins.json"
   printf '{ "chshin-tools": { "source": { "source": "github", "repo": "chshin84/disciplined-coder"%s } } }\n' "$ref" > "$1/.claude/plugins/known_marketplaces.json"

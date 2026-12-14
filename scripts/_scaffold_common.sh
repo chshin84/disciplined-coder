@@ -38,6 +38,33 @@ newer_installed_root() {
   [ -f "$new/scripts/scaffold.sh" ] && [ "$new/.." -ef "$root/.." ] && [ ! "$new" -ef "$root" ] || return 0
   printf '%s' "$new"
 }
+# $1=새 버전 폴더. 그 폴더의 scaffold.sh 를 실행해 지침을 복사한다. 복사하지 못했으면 1 로 끝난다.
+# 새 버전의 scaffold.sh 가 사용자 파일을 고쳤다고 낸 줄과 오류 줄만 낸다. 나머지 알림은 이 세션의 scaffold.sh 가 이미 냈다.
+copy_rules_from() {
+  local out rc=0 tmo=""
+  [ -f "$1/scripts/scaffold.sh" ] || return 1
+  timeout --version >/dev/null 2>&1 && tmo="timeout 8"
+  out="$(CLAUDE_PLUGIN_ROOT="$1" $tmo bash "$1/scripts/scaffold.sh" 2>/dev/null)" || rc=1
+  case "$out" in *"[disciplined-coder] ERROR"*|*"[disciplined-coder] WARNING: source not found"*) rc=1 ;; esac
+  printf '%s\n' "$out" | grep -E '^\[disciplined-coder\] ERROR|^🔵.*사본|^  .*\(사본: ' || true
+  return "$rc"
+}
+# $1=설정 홈. 설치되고 전역 설정에서 활성화된 kw-control-tower 폴더에 scripts/plugin-updates.ps1 이 있으면 0 이다.
+# 그 파일이 있는 컨트롤 타워는 이 플러그인의 업데이트와 알림을 맡는다. 파일 이름은 두 저장소의 약속이다.
+tower_updates_us() {
+  local f="$1/plugins/installed_plugins.json"
+  [ -f "$f" ] && case "$(<"$f")" in *'"kw-control-tower@'*) ;; *) false ;; esac || return 1
+  json_run '
+import json,sys,io,os
+load=lambda f: json.load(io.open(f,encoding="utf-8"))
+on=load(sys.argv[2]).get("enabledPlugins") or {}
+for k,v in load(sys.argv[1]).get("plugins",{}).items():
+    if k.startswith("kw-control-tower@") and on.get(k) is True:
+        for e in v:
+            if e.get("installPath") and os.path.isfile(os.path.join(e["installPath"],"scripts","plugin-updates.ps1")): sys.exit(0)
+sys.exit(1)
+' "$f" "$1/settings.json" 2>/dev/null
+}
 scaffold_hygiene() {  # $1=KDIR
   local kdir="$1" f b w keep
   for f in "$kdir"/*; do
