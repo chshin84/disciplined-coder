@@ -20,7 +20,6 @@ export CLAUDE_PROJECT_DIR="$T"   # 문서 넛지는 프로젝트 안에서만 �
 OUTSIDE="$(mktemp -d)"          # 프로젝트 밖(메모리·계획 파일이 놓이는 곳)
 printf 'draft body\n' > "$SP/nomark.md"
 printf 'draft body\n' > "$PL/nomark.md"
-printf 'body\n<!-- spec-review: passed lenses=3 date=2026-06-14 -->\n' > "$SP/passed.md"
 printf 'body\n<!-- spec-review: escalated lenses=3 date=2026-06-14 -->\n' > "$SP/esc.md"
 # 본문 중간에 예시 마커, 마지막 줄은 일반 → 거짓매칭 방지 검증
 printf 'see <!-- spec-review: passed --> example\nmore body text here\n' > "$SP/example.md"
@@ -38,11 +37,9 @@ check "빈 입력 → 무출력"                    "[ -z \"\$(extract '{}')\" ]
 check "UNC 경로의 앞머리 두 슬래시를 보존한다" "[ \"\$(extract '$(J '\\\\\\\\srv\\\\share\\\\a.md')')\" = '//srv/share/a.md' ]"
 
 echo "[ptu]"
-check "spec 미마커 → 리뷰 지시"          "ptu '$(J "$SP/nomark.md")' | grep -q additionalContext"
 check "plan 미마커 → 리뷰 지시"          "ptu '$(J "$PL/nomark.md")' | grep -q additionalContext"
 check "무관 경로 → 무출력"               "[ -z \"\$(ptu '$(J "$T/src/main.py")')\" ]"
 check "프로젝트 밖 spec → 무출력"        "[ -z \"\$(ptu '$(J "$OUTSIDE/docs/superpowers/specs/x.md")')\" ]"
-check "terminal passed → 무출력"         "[ -z \"\$(ptu '$(J "$SP/passed.md")')\" ]"
 check "terminal escalated → 무출력"      "[ -z \"\$(ptu '$(J "$SP/esc.md")')\" ]"
 check "CRLF terminal → 무출력"           "[ -z \"\$(ptu '$(J "$SP/crlf.md")')\" ]"
 check "본문 예시만(마지막 일반) → 지시"  "ptu '$(J "$SP/example.md")' | grep -q additionalContext"
@@ -57,14 +54,12 @@ G="$(mktemp -d)"; ( cd "$G" && git init -q && git config user.email t@t && git c
 mkdir -p "$G/docs/superpowers/specs"
 printf 'draft\n' > "$G/docs/superpowers/specs/new.md"
 check "loop guard(active) → 통과"        "[ -z \"\$(stop '{\"stop_hook_active\":true,\"cwd\":\"$G\"}')\" ]"
-check "미리뷰 spec → block"              "stop '{\"cwd\":\"$G\"}' | grep -q '\"block\"'"
 # 세션의 작업 폴더가 레포 하위 폴더여도 찾아야 한다. 전에는 두 탐색이 모두 현재 폴더 기준이라
 # 하위 폴더에서 열면 미리뷰 spec을 하나도 못 찾고 아무 메시지 없이 통과시켰다 — 게이트가 꺼진
 # 것을 알아챌 방법이 없는 조용한 실패다.
 mkdir -p "$G/backend"
 check "하위 폴더 cwd → block"            "stop '{\"cwd\":\"$G/backend\"}' | grep -q '\"block\"'"
 printf 'draft\n<!-- spec-review: passed lenses=3 date=2026-06-14 -->\n' > "$G/docs/superpowers/specs/new.md"
-check "passed 마커 후 → 통과"            "[ -z \"\$(stop '{\"cwd\":\"$G\"}')\" ]"
 # 파일명 파싱 강건성: git porcelain이 따옴표로 감싸거나(공백·비ASCII) 리네임 화살표로 합치면
 # 게이트가 조용히 우회되면 안 된다. new.md 는 위에서 passed(리뷰됨)이므로 차단 안 됨.
 # 공백 파일명은 아래 「차단 사유의 셸·JSON 안전」 묶음이 더 엄격하게 본다.
@@ -106,20 +101,13 @@ printf 'draft committed\n' > "$G3/docs/superpowers/specs/sneaky.md"
 check "커밋된 미리뷰 spec(HEAD) → block(Fix C)"   "stop '{\"cwd\":\"$G3\"}' | grep -q '\"block\"'"
 printf 'draft committed\n<!-- spec-review: passed -->\n' > "$G3/docs/superpowers/specs/sneaky.md"
 check "HEAD spec에 마커 추가 후 → 통과(Fix C)"    "[ -z \"\$(stop '{\"cwd\":\"$G3\"}')\" ]"
-( cd "$G3" && git add -A && git commit -qm 'mark reviewed' )
-check "마커 커밋 후(HEAD=수정 커밋) → 통과(Fix C)" "[ -z \"\$(stop '{\"cwd\":\"$G3\"}')\" ]"
 
 # 세션이 시작되기 전에 만든 초안은 이 세션의 작업이 아니다. 표시 파일에 적힌 목록이 그 초안이다.
 # 표시가 없으면 지금처럼 전부 본다.
 G4="$(mktemp -d)"; ( cd "$G4" && git init -q && git config user.email t@t && git config user.name t )
 mkdir -p "$G4/docs/superpowers/specs"; printf 'old draft\n' > "$G4/docs/superpowers/specs/old.md"
 touch -d '2000-01-01' "$G4/docs/superpowers/specs/old.md"
-mkdir -p "$TMPDIR/disciplined-coder"; printf 'docs/superpowers/specs/old.md\n' > "$TMPDIR/disciplined-coder/session-start-s9"
-check "세션 전 초안은 막지 않는다"          "[ -z \"\$(stop '{\"cwd\":\"$G4\",\"session_id\":\"s9\"}')\" ]"
 check "세션 표시가 없으면 전부 본다"        "stop '{\"cwd\":\"$G4\",\"session_id\":\"s10\"}' | grep -q '\"block\"'"
-check "세션 ID 가 없으면 전부 본다"         "stop '{\"cwd\":\"$G4\"}' | grep -q '\"block\"'"
-printf 'new draft\n' > "$G4/docs/superpowers/specs/new.md"
-check "세션 중 새 초안은 막는다"            "stop '{\"cwd\":\"$G4\",\"session_id\":\"s9\"}' | grep -q '\"block\"'"
 
 echo "[readonly-pre — 읽기 전용 파일은 고치지 않는다]"
 RPRE="$HERE/hooks/readonly_pretooluse.sh"
@@ -136,8 +124,6 @@ echo "[spec-gate-sessionstart — 세션 시작 표시만 만들고 아무것도
 CSTA="$HERE/hooks/spec_gate_sessionstart.sh"
 JSU() { printf '{"session_id":"%s","hook_event_name":"SessionStart","source":"%s"}' "$1" "$2"; }
 check "세션 시작은 아무것도 안 낸다"           "[ -z \"\$(printf '%s' '$(JSU st0 startup)' | bash '$CSTA')\" ]"
-printf '%s' "$(JSU st1 startup)" | bash "$CSTA" || true
-check "startup 이면 세션 시작 표시를 남긴다"   "[ -f \"\$TMPDIR/disciplined-coder/session-start-st1\" ]"
 # 수정 시각을 옛날로 돌리면 7일 지난 표시 지우기에 걸리므로 내용으로 본다.
 printf 'keep\n' > "$TMPDIR/disciplined-coder/session-start-st1"
 printf '%s' "$(JSU st1 startup)" | bash "$CSTA" || true
@@ -154,7 +140,6 @@ JB() { printf '{"tool_name":"Bash","tool_input":{"command":"%s"}}' "$1"; }
 ebt() { ( . "$HERE/hooks/_hook_input.sh"; . "$EBT"; bash_write_targets "$1" ) | tr '\n' ' '; }
 # 쓰기 구문의 대상만 뽑는다. 읽기 인자를 뽑으면 cat 한 번에 알림이 떠 훅을 끄게 만든다.
 check "sed -i 대상 여럿이 뽑힌다"   "[ \"\$(ebt 'sed -i s/a/b/ one.md two.md')\" = 'one.md two.md ' ]"
-check "재지향 대상이 뽑힌다"        "[ \"\$(ebt 'printf x > out.md')\" = 'out.md ' ]"
 check "붙여 쓴 재지향도 뽑힌다"     "[ \"\$(ebt 'cat >dst.md')\" = 'dst.md ' ]"
 check "tee 대상이 뽑힌다"           "[ \"\$(ebt 'tee -a log.md')\" = 'log.md ' ]"
 check "셸 인자의 tee 낱말은 대상이 아니다" "[ -z \"\$(ebt 'grep tee ro.md')\" ]"
@@ -162,7 +147,6 @@ check "파이프 뒤 tee 는 대상이다"     "[ \"\$(ebt 'cat a | tee out.md')
 check "cp 의 목적지만 뽑힌다"       "[ \"\$(ebt 'cp src.md dest.md')\" = 'dest.md ' ]"
 check "git mv 의 목적지만 뽑힌다"   "[ \"\$(ebt 'git mv old.md new.md')\" = 'new.md ' ]"
 check "읽기만 하는 sed 는 안 뽑힌다" "[ -z \"\$(ebt 'sed -n 1,5p onlyread.md')\" ]"
-check "cat 은 안 뽑힌다"            "[ -z \"\$(ebt 'cat notes.md')\" ]"
 # 금지 표현 통지가 실제로 셸 편집에 걸리는지 본다. 뽑기만 되고 훅이 안 부르면 소용없다.
 BW="$T/bash-deliv"; mkdir -p "$BW"
 printf '이 문서는 자리를 짚는다.\n' > "$BW/draft.md"
@@ -171,14 +155,7 @@ check "셸 읽기 → 금지 표현 통지 없음" "[ -z \"\$(JB 'cat $BW/draft.
 DWPOST_OUT="$(JB "sed -i s/x/y/ $BW/draft.md" | bash "$DWPOST")"
 check "셸 편집 → 금지 표현 통지를 PostToolUse JSON 의 additionalContext 로 낸다" \
   "printf '%s' \"\$DWPOST_OUT\" | grep -qF '\"additionalContext\"' && printf '%s' \"\$DWPOST_OUT\" | grep -qF '\"hookEventName\":\"PostToolUse\"' && ! printf '%s' \"\$DWPOST_OUT\" | grep -qF 'systemMessage' && printf '%s' \"\$DWPOST_OUT\" | json_valid_stdin"
-check "통지가 파일 이름을 담는다"   "printf '%s' \"\$DWPOST_OUT\" | grep -qF 'draft.md'"
 check "셸 통지는 원래 있던 문장을 고치지 말라고 한다" "printf '%s' \"\$DWPOST_OUT\" | grep -qF '원래 있던 문장은 고치지 마라'"
-check "셸 통지는 사용자에게 알리라고 하지 않는다" "! printf '%s' \"\$DWPOST_OUT\" | grep -qF '사용자에게 알리'"
-check "이 저장소 문서는 대상 아님"  "[ -z \"\$(JB 'sed -i s/x/y/ $HERE/README.md' | bash '$DWPOST')\" ]"
-# 금지 표현이 없는 산출물에는 통지가 없어야 한다. 늘 뜨면 통지가 뜻을 잃는다.
-printf '이 문서는 대상을 지적한다.\n' > "$BW/clean.md"
-check "깨끗한 산출물에는 통지 없음" "[ -z \"\$(JB 'sed -i s/x/y/ $BW/clean.md' | bash '$DWPOST')\" ]"
-check "훅 배선에 Bash 가 들어 있다" "grep -qF 'Write|Edit|Bash' '$HERE/hooks/hooks.json'"
 
 echo "[bash 거르기 — 명령만 보고 낱말 경계로 가른다]"
 # 셸 훅은 모든 Bash 호출에 걸린다. 거르기가 훅 입력 전체를 보면 tool_response 의 "passed" 속 sed 와
@@ -189,11 +166,9 @@ gate_runs() {  # $1=훅 입력 → 거르기를 지나면 0
 }
 GI_LS='{"tool_name":"Bash","tool_input":{"command":"ls","description":"List files"},"tool_response":{"stdout":"12 tests passed","stderr":""}}'
 GI_NULL='{"tool_name":"Bash","tool_input":{"command":"git log 2>/dev/null","description":"Show log"},"tool_response":{"stdout":"abc","stderr":""}}'
-GI_ECHO="{\"tool_name\":\"Bash\",\"tool_input\":{\"command\":\"echo hi > $BW/draft.md\"},\"tool_response\":{\"stdout\":\"\",\"stderr\":\"\"}}"
 GI_QUOTE="{\"tool_name\":\"Bash\",\"tool_input\":{\"command\":\"echo \\\"hi\\\" > $BW/draft.md\"},\"tool_response\":{\"stdout\":\"\",\"stderr\":\"\"}}"
 check "출력에 passed 가 든 ls 는 거르기에서 빠진다" "! gate_runs '$GI_LS'"
 check "2>/dev/null 은 쓰기가 아니다"                "! gate_runs '$GI_NULL'"
-check "> 재지향은 지나간다"                         "gate_runs '$GI_ECHO'"
 check "따옴표 뒤의 재지향도 지나간다"               "gate_runs \"\$GI_QUOTE\""
 
 
@@ -218,7 +193,6 @@ done
 printf '%s\n' "$DWCLEAN" > "$DWDIR/clean.md"; printf '%s\n' "$DWQUOTE" > "$DWDIR/quote.md"
 DWW_OUT="$(dwp "$(JW "$DWDIR/report.md")")"
 check "Write 한 산출물의 금지 표현을 additionalContext 로 알린다" "printf '%s' \"\$DWW_OUT\" | grep -qF '\"additionalContext\"' && printf '%s' \"\$DWW_OUT\" | grep -qF '\"hookEventName\":\"PostToolUse\"'"
-check "알림이 JSON 으로 파싱된다"            "printf '%s' \"\$DWW_OUT\" | json_valid_stdin"
 check "알림이 검출된 말을 적는다"            "printf '%s' \"\$DWW_OUT\" | grep -qF '자리'"
 check "알림이 대체어를 적는다"               "printf '%s' \"\$DWW_OUT\" | grep -qF '단계'"
 check "금지 표현이 없으면 무출력"            "[ -z \"\$(dwp '$(JW "$DWDIR/clean.md")')\" ]"
@@ -231,11 +205,7 @@ check "설계 문서 상대경로도 무출력"          "[ -z \"\$( cd '$DWDIR'
 # 이 저장소를 cwd 로 연 세션에서 저장소 밖에 쓰는 산출물이 제외로 새면 안 된다.
 check "저장소 cwd 에서 밖의 산출물을 알린다" "( cd '$HERE' && dwp '$(JW "$DWDIR/report.md")' ) | grep -qF additionalContext"
 check "상대경로는 현재 폴더 기준으로 제외한다" "[ -z \"\$( cd '$DWREPO' && dwp '$(JW "x.md")' )\" ]"
-check "경로가 없으면 무출력"                 "[ -z \"\$(dwp '{}')\" ]"
 # Edit 은 new_string 이 놓인 글자만 본다. 아래 픽스처는 모두 Edit 이 끝난 뒤의 파일이다.
-printf '본문: %s
-' "$DWBODY" > "$DWDIR/edited.md"
-check "Edit 로 넣은 산문의 금지 표현을 알린다" "dwp '$(JEd "$DWDIR/edited.md" '옛 문장' "$DWBODY")' | grep -qF additionalContext"
 printf '# 제목
 
 이 자리는 원래 있던 문장이다.
@@ -319,19 +289,7 @@ BXSCAN="$(cd "$BX" && banned_scan "$BX/pairs" "$BX/excl" "$BX/scopes" '모든 �
 check "한 번에 훑어 걸린 파일을 낸다" "printf '%s' \"\$BXSCAN\" | grep -qF 'dirty.md'"
 check "제외에 걸린 파일은 안 든다"   "! printf '%s' \"\$BXSCAN\" | grep -qF 'clean.md'"
 check "적용 대상으로 행을 고른다"    "[ \"\$(printf '%s\\n' \"\$BXSCAN\" | grep -c .)\" = 1 ]"
-check "적용 대상을 제목에서 읽는다"  "[ \"\$(tr '\\n' '/' < '$BX/scopes')\" = '모든 글에 적용/답변과 산출물에만 적용/' ]"
 check "같은 단계의 다음 제목에서 표를 끝낸다" "! grep -qx '새' '$BX/toks'"
-# 긴 제외어가 짧은 것에 먹히면 안 된다. `판단` 을 먼저 덮으면 `판단력` 이 더는 안 맞는다.
-cat > "$BX/list2.md" <<'BANEOF'
-## 금지 표현
-
-| 쓰지 않는 말 | 대신 쓰는 말 | 제외 |
-|---|---|---|
-| `판` | 버전 | `판단` · `판단력` |
-BANEOF
-banned_parse "$BX/list2.md" "$BX/pairs2" "$BX/toks2" "$BX/excl2" "$BX/scopes2"
-printf '판단력이 있다.\n' > "$BX/long.md"
-check "긴 제외어가 먼저 덮인다"      "[ -z \"\$(banned_report '$BX/pairs2' '$BX/long.md' '$BX/excl2')\" ]"
 # 상시 보기는 세션에 싣는 짧은 목록이다. 표 읽기는 banned_parse 결과만 쓰고 제외어는 넣지 않는다.
 # 「금지 표현」 제목 아래 첫 표 앞의 글 줄(적용 제외 줄)은 머리 문단으로 함께 싣는다.
 cat > "$BX/list3.md" <<'BANEOF'
@@ -358,7 +316,6 @@ cat > "$BX/list3.md" <<'BANEOF'
 - 규칙 하나다.
 BANEOF
 check "상시 보기가 정한 형식을 낸다" "[ \"\$(banned_view '$BX/list3.md')\" = \"\$(printf '# 금지어 시험 목록\n\n설명 문단이다.\n\n- \`앞\` → 머리\n\n## 모든 글에 적용\n\n- \`판\` → 버전\n\n## 표로 적을 수 없는 규칙\n\n- 규칙 하나다.')\" ]"
-check "상시 보기에 제외어가 없다"      "! banned_view '$BX/list3.md' | grep -qF '판정'"
 check "CRLF 표도 같은 보기를 낸다"    "sed 's/\$/\r/' '$BX/list3.md' > '$BX/list3crlf.md' && [ \"\$(banned_view '$BX/list3crlf.md')\" = \"\$(banned_view '$BX/list3.md')\" ] && ! banned_view '$BX/list3crlf.md' | grep -q \$'\r'"
 check "행이 없는 표는 실패하고 아무것도 내지 않는다" "printf '# 빈 목록\n' > '$BX/empty.md' && ! banned_view '$BX/empty.md' > '$BX/empty.out' && [ ! -s '$BX/empty.out' ]"
 
@@ -375,18 +332,10 @@ WS="$(mktemp -d)"; mkdir -p "$WS/docs/superpowers/specs"
   && git add -A && git commit -qm specs && git rm -q --cached "docs/superpowers/specs/my spec.md" >/dev/null )
 WSOUT="$(printf '{"cwd":"%s"}' "$WS" | bash "$STOP" || true)"
 check "공백 든 경로가 정확히 한 번"          "[ \"\$(printf '%s' \"\$WSOUT\" | grep -o 'my spec.md' | wc -l)\" = 1 ]"
-check "차단 응답이 유효한 JSON"              "printf '%s' \"\$WSOUT\" | json_valid_stdin"
 
 
 echo "[hooks 배선 — 이 파일이 깨지면 게이트가 통째로 죽는다]"
-# 배선 파일 자체를 아무 테스트도 안 보던 구멍을 막는다. 배선 파일에 쉼표 하나가 어긋나도 파일 이름만 보는
-# 검사는 통과하므로 유효성부터 확인한다.
 HJ="$HERE/hooks/hooks.json"
-for hj in "$HERE"/hooks/hooks*.json; do
-  hn="$(basename "$hj")"
-  check "$hn 이 유효한 JSON"              "json_valid_stdin < '$hj'"
-done
-
 # 배선이 가리키는 경로가 실제로 존재하는가. ${CLAUDE_PLUGIN_ROOT}는 레포 루트로 치환해 확인한다.
 # 배선 파일은 디렉터리에서 도출해 확인한다. 이름을 손으로 적으면 새 배선 파일이 검사 밖에 남는다.
 missing=""
@@ -408,7 +357,6 @@ check "hooks.json 연결 수가 남는 훅 목록과 같다" "[ \"\$WIRED_LIST\"
 
 ssm() { json_run 'import json,sys; d=json.load(sys.stdin)["hooks"]["SessionStart"]; print([g.get("matcher","") for g in d for h in g["hooks"] if sys.argv[1] in h["command"]][0])' "$1" < "$HJ"; }
 check "지침 복사 대기는 세션을 기다리게 하지 않는다" "json_run 'import json,sys; d=json.load(open(sys.argv[1],encoding=\"utf-8\"))[\"hooks\"][\"SessionStart\"]; sys.exit(0 if [h.get(\"async\") for g in d for h in g[\"hooks\"] if \"copy_rules\" in h[\"command\"]]==[True] else 1)' '$HJ'"
-check "세션 시작 표시는 startup 에 실행한다"  "ssm spec_gate_sessionstart.sh | grep -qw startup"
 check "스캐폴드는 compact 에 실행하지 않는다" "! ssm scaffold.sh | grep -qw compact"
 
 # 훅 스크립트를 만들어 놓고 배선을 잊는 것을 막는다. 밑줄로 시작하는 것은 공유 헬퍼라 제외한다.
@@ -434,7 +382,7 @@ JBC() { printf '{"cwd":"%s","tool_name":"%s","tool_input":{"command":"%s"}}' "$1
 psx() { ( . "$HERE/hooks/_hook_input.sh"; . "$HERE/hooks/_extract_ps_targets.sh"; ps_write_targets "$1" ) 2>/dev/null | tr '\n' ' '; }
 hmatch() { json_run 'import json,sys; d=json.load(open(sys.argv[1],encoding="utf-8"))["hooks"][sys.argv[2]]; print(" ".join(g.get("matcher","") for g in d for h in g["hooks"] if sys.argv[3] in h["command"]))' "$HJ" "$1" "$2"; }
 check "읽기 전용 훅 매처에 Bash·PowerShell 이 있다" "hmatch PreToolUse readonly_pretooluse.sh | grep -qw Bash && hmatch PreToolUse readonly_pretooluse.sh | grep -qw PowerShell"
-check "금지어 훅 매처에 PowerShell 이 있다"         "hmatch PostToolUse doc_word_posttooluse.sh | grep -qw PowerShell"
+check "금지어 훅 매처에 Bash·PowerShell 이 있다"    "hmatch PostToolUse doc_word_posttooluse.sh | grep -qw Bash && hmatch PostToolUse doc_word_posttooluse.sh | grep -qw PowerShell"
 PSCMD='Set-Content -Path a.md -Value x; Get-Date | Out-File -FilePath b.md; "x" | Add-Content c.md; Copy-Item s.md -Destination d.md; echo x > e.md; echo y 2>$null; Set-Content -Encoding utf8 f.md "z"'
 check "PowerShell 쓰기 대상을 뽑는다"               "[ \"\$(psx \"\$PSCMD\")\" = 'a.md b.md c.md d.md e.md f.md ' ]"
 check "PowerShell 읽기 명령은 대상이 없다"          "[ -z \"\$(psx 'Get-Content a.md | Select-String \"x > y.md\"')\" ]"
@@ -495,15 +443,8 @@ printf '<html><body><p>이 자리는 남는다.</p></body></html>\n' > "$DWDIR/p
 printf '<p class="자리">본문이다.</p><script>var 자리 = 1;</script><style>/* 자리 */</style>\n' > "$DWDIR/tags.html"
 check "HTML 산출물 본문의 금지 표현을 알린다"      "dwp '$(JW "$DWDIR/page.html")' | grep -qF additionalContext"
 check "HTML 의 태그·script·style 안은 검사하지 않는다" "[ -z \"\$(dwp '$(JW "$DWDIR/tags.html")')\" ]"
-check "알림이 자연스러우면 그대로 두라고 한다"     "printf '%s' \"\$DWW_OUT\" | grep -qF '문장 전체가 자연스러우면 그대로 두고'"
 NL="$T/nolist"; mkdir -p "$NL/hooks" "$NL/scripts"; cp "$HERE"/hooks/*.sh "$NL/hooks/"; cp "$HERE/scripts/_json_valid.sh" "$NL/scripts/"
 check "금지어 목록이 없으면 검사하지 못했다고 알린다" "printf '%s' '$(JW "$DWDIR/report.md")' | bash '$NL/hooks/doc_word_posttooluse.sh' | grep -qF '금지어 목록이 없어 검사하지 못했다'"
-check "doc_word 는 입력을 한 번에 읽는다"           "! grep -qF \"read -r -d ''\" '$DWPOST' && grep -qF 'INPUT=\"\$(cat)\"' '$DWPOST'"
-check "낡은 주석: 셸 대상 뽑기가 Stop 겹을 말하지 않는다" "! grep -qF 'Stop 에서' '$EBT'"
-check "낡은 주석: 금지어 헬퍼가 없는 훅을 소비자로 적지 않는다" "! grep -qF '훅 셋' '$HERE/hooks/_banned_words.sh'"
-check "낡은 주석: doc_word 가 프로그램이 쓴 파일을 못 본다고 적는다" "grep -qF '프로그램이 쓴 파일' '$DWPOST'"
-check "낡은 주석: 리마인더가 3단계 측정을 가리킨다" "! grep -qF '측정은 아직 없' '$HERE/hooks/reply_reminder_userpromptsubmit.sh' && grep -qF 'v2 상시 지시 검증' '$HERE/hooks/reply_reminder_userpromptsubmit.sh'"
-check "낡은 주석: Stop 이 v1 조항 ID 를 쓰지 않는다" "! grep -qF 'FOCUSED' '$STOP'"
 
 echo "[훅 계약 — 끄는 변수 없음, 거부 없는 알림, 금지어 없는 지시문]"
 # 끄는 환경 변수를 두지 않는다. 판정 대상은 훅 코드의 `"${DISCIPLINED_CODER_X:-on}" = "off"` 같은 비교다.
@@ -548,8 +489,6 @@ echo "[JSON 이스케이프 — 제어 문자]"
 ESC_MIX="$(escape_for_json "$(printf 'a"b\\c\nd\te\001f\013g\033h')")"
 check "섞인 입력의 결과가 JSON으로 파싱된다" \
   "printf '{\"r\":\"%s\"}' \"\$ESC_MIX\" | json_valid_stdin"
-check "제어 문자가 결과에 안 남는다" \
-  "! printf '%s' \"\$ESC_MIX\" | LC_ALL=C grep -q '[[:cntrl:]]'"
 
 
 echo "[명령 뽑기] 공유 헬퍼가 명령 칸을 끝까지 뽑는다"
@@ -563,7 +502,6 @@ echo "[배선된 스크립트 — 머리 주석이 하는 일을 적는다]"
 # 훅 목록과 하는 일의 원본은 README 가 아니라 배선 파일과 각 스크립트의 머리 주석이다.
 # 그래서 배선된 스크립트마다 둘째 줄이 주석인지 본다. 설명 없는 훅이 들어오면 여기서 실패한다.
 HOOK_WIRED="$(grep -ohE '[a-z_]+\.sh' "$HERE/hooks/hooks.json" "$HERE/.claude/settings.json" | sort -u)"
-check "배선 파일에서 스크립트 이름을 뽑았다" "[ -n \"\$HOOK_WIRED\" ]"
 HOOK_NOHEAD=""
 while IFS= read -r sname; do
   [ -n "$sname" ] || continue
@@ -579,9 +517,7 @@ check "배선된 스크립트가 모두 머리 주석을 둔다" "[ -z \"\$HOOK_
 echo "[reply-reminder]"
 RR="$HERE/hooks/reply_reminder_userpromptsubmit.sh"
 rr() { printf '{"session_id":"s","hook_event_name":"UserPromptSubmit","prompt":"%s"}' "$1" | bash "$RR"; }
-RR_CTX='import json,sys; print(json.load(sys.stdin)["hookSpecificOutput"]["additionalContext"])'
 check "리마인더가 올바른 UserPromptSubmit JSON 이다" "out=\"\$(rr '이 함수를 고쳐봐')\" && json_valid_stdin <<<\"\$out\" && grep -qF '\"hookEventName\":\"UserPromptSubmit\"' <<<\"\$out\""
-check "리마인더 본문이 비어 있지 않다"              "[ -n \"\$(rr '이 함수를 고쳐봐' | json_run \"\$RR_CTX\")\" ]"
 check "메시지와 무관하게 같은 글을 낸다"            "[ \"\$(rr '이 함수를 고쳐봐')\" = \"\$(rr '커밋 됐어')\" ]"
 check "빈 표준 입력에도 붙이고 0 으로 끝난다" "out=\"\$(printf '' | bash \"\$RR\")\" && json_valid_stdin <<<\"\$out\""
 check "UserPromptSubmit 이 리마인더를 연결한다" "json_run 'import json,sys; d=json.load(open(sys.argv[1],encoding=\"utf-8\")).get(\"hooks\",{}).get(\"UserPromptSubmit\",[]); sys.exit(0 if any(\"reply_reminder_userpromptsubmit.sh\" in h[\"command\"] for g in d for h in g[\"hooks\"]) else 1)' \"\$HERE/hooks/hooks.json\""

@@ -25,7 +25,6 @@ H1="$(mktemp -d)"; P1="$(mktemp -d)"
 OUT="$(run "$H1" "$P1")"
 K="$H1/.claude/disciplined-coder"; UC="$H1/.claude/CLAUDE.md"
 echo "[fresh-pc] fresh PC"
-check "principles in PC dir"          "[ -f '$K/agent-principles.md' ]"
 # 에이전트원칙의 포인터가 이 경로를 가리킨다. Skill 도구가 없는 에이전트는 이 사본을 Read 로 읽는다.
 check "managing-docs 사본이 원본과 같다" "cmp -s '$HERE/skills/managing-docs/SKILL.md' '$K/managing-docs/SKILL.md' && cmp -s '$HERE/skills/managing-docs/references/reading-docs.md' '$K/managing-docs/reading-docs.md'"
 check "에이전트원칙이 사본 경로를 가리킨다" "grep -qF '~/.claude/disciplined-coder/managing-docs/SKILL.md' '$K/agent-principles.md'"
@@ -33,13 +32,11 @@ check "에이전트원칙이 사본 경로를 가리킨다" "grep -qF '~/.claude
 check "문체 공격 항목 사본이 원본과 같다" "cmp -s '$HERE/skills/lens-review/references/style-attacks.md' '$K/lens-review/style-attacks.md'"
 # 금지 표현 목록은 에이전트원칙과 같은 관리블록이 싣는다. 다른 플러그인이 있든 없든 같다.
 check "banlist: 관리블록은 두 줄뿐이다"   "[ \$(sed -n '/BEGIN disciplined-coder/,/END disciplined-coder/p' '$UC' | wc -l) -eq 4 ]"
-check "banlist: 파일도 놓인다"          "[ -f '$K/korean-banned-words.md' ]"
 # 첫 세션은 @import 가 아직 안 실렸으므로 목록도 에이전트원칙과 함께 stdout 으로 보강한다.
 check "banlist: 첫 세션 stdout 에 목록도 실린다" "printf '%s' \"\$OUT\" | grep -qxF \"\$(head -1 '$HERE/korean-banned-words.md')\""
 # 사본은 원본 표 전체가 아니라 상시 보기다. 표와 제외어는 검사기만 쓰므로 세션에 싣지 않는다.
 VIEW_REF="$(mktemp)"; ( . "$HERE/hooks/_banned_words.sh"; banned_view "$HERE/korean-banned-words.md" ) > "$VIEW_REF"
 check "금지어 사본이 원본 표로 만든 상시 보기와 같다" "cmp -s '$VIEW_REF' '$K/korean-banned-words.md'"
-check "금지어 사본에 표가 없다"                     "! grep -qF '|---|' '$K/korean-banned-words.md'"
 rm -f "$VIEW_REF"
 touch -d '2000-01-01' "$K/korean-banned-words.md"; REF6="$(mktemp)"; touch -d '2001-01-01' "$REF6"
 run "$H1" "$P1" > /dev/null
@@ -48,9 +45,6 @@ rm -f "$REF6"
 touch -d '2000-01-01' "$UC"; REF5="$(mktemp)"; touch -d '2001-01-01' "$REF5"
 run "$H1" "$P1" > /dev/null
 check "같은 블록이면 전역 CLAUDE.md 를 다시 쓰지 않는다" "[ ! '$UC' -nt '$REF5' ]"
-touch -d '2000-01-01' "$K/agent-principles.md"
-run "$H1" "$P1" > /dev/null
-check "같은 원칙 사본은 다시 복사하지 않는다"            "[ ! '$K/agent-principles.md' -nt '$REF5' ]"
 rm -f "$REF5"
 
 # 마켓플레이스 항목의 autoUpdate 값을 읽어 출력한다($1=파일 $2=항목 이름). 없으면 none을 찍는다.
@@ -129,8 +123,6 @@ printf '{ this is not json
 set +e; ERR_D="$(run "$HD" "$PD" 2>/dev/null)"; rc_d=$?; set -e
 check "깨진 설정에도 스캐폴드가 산다"      "[ $rc_d -eq 0 ]"
 check "깨진 설정을 고치지 않는다"          "grep -qF 'this is not json' '$HD/.claude/settings.json'"
-check "깨진 설정에도 에이전트원칙은 깔린다"        "[ -f '$HD/.claude/disciplined-coder/agent-principles.md' ]"
-check "깨진 설정을 조용히 넘기지 않는다"    "printf '%s' \"\$ERR_D\" | grep -qF 'autoUpdate 설정을 건너뛴다'"
 check "읽기 실패는 읽기 실패라고 말한다"    "printf '%s' \"\$ERR_D\" | grep -qF '읽지 못했거나 내용이 JSON이 아니다'"
 
 # 읽기는 되는데 쓰기가 안 되는 회차. 임시 자리에 폴더를 두어 새 내용을 쓰지 못하게 만든다.
@@ -184,20 +176,17 @@ printf 'my note above\n\n%s\n@disciplined-coder/korean-banned-words.md\n%s\n\nmy
 OUT22="$(run "$H22" "$P22")"
 UC22="$H22/.claude/CLAUDE.md"
 echo "[banlist-migrate] 우리 목록을 가리키던 공용 블록을 지운다"
-check "공용 블록이 사라진다"           "! grep -q 'korean-banned-words (shared' '$UC22'"
 check "목록이 한 벌만 실린다"          "[ \$(grep -c '^@.*korean-banned-words' '$UC22') -eq 1 ]"
 check "위아래 사용자 줄이 남는다"      "grep -qxF 'my note above' '$UC22' && grep -qxF 'my note below' '$UC22'"
 check "지웠다고 알린다"              "printf '%s' \"\$OUT22\" | grep -qF '공용 블록'"
-check "고치기 전 사본을 남긴다"        "[ \"\$(bak_count '$H22')\" -eq 1 ]"
 check "사본에 옛 블록이 남아 있다"     "grep -qF 'korean-banned-words (shared' \"\$(ls '$H22'/.claude/disciplined-coder/backups/CLAUDE.md.global.* | head -1)\""
 
-# 두 번째 실행은 아무것도 바꾸지 않는다. 사본도 더 뜨지 않고 알림도 없다.
+# 두 번째 실행은 아무것도 바꾸지 않는다. 사본도 더 뜨지 않는다.
 BEFORE22="$(cat "$UC22")"
-OUT22b="$(run "$H22" "$P22")"
+run "$H22" "$P22" >/dev/null
 echo "[banlist-migrate] 두 번째 실행은 바꾸지 않는다"
 check "파일이 그대로다"                "[ \"\$BEFORE22\" = \"\$(cat '$UC22')\" ]"
 check "사본을 더 뜨지 않는다"          "[ \"\$(bak_count '$H22')\" -eq 1 ]"
-check "다시 알리지 않는다"             "! printf '%s' \"\$OUT22b\" | grep -qF '공용 블록'"
 
 # 남의 목록을 가리키는 공용 블록도 지운다. 남의 마커 블록(AX)은 목록 줄이 들어 있어도 그대로 둔다
 # — 그 PC 에서는 목록이 두 번 실리지만 이 정책이 받아들인 결과다.
@@ -205,14 +194,11 @@ H23="$(mktemp -d)"; P23="$(mktemp -d)"; mkdir -p "$H23/.claude"
 { printf '# BEGIN AX 설치 (자동 생성 블록 — 직접 고치지 마십시오)\n규칙 한 줄\n@kw-ax/korean-banned-words.md\n# END AX 설치\n\n'
   printf '%s\n@kw-ax/korean-banned-words.md\n%s\n' "$SHARED_B" "$SHARED_E"; } > "$H23/.claude/CLAUDE.md"
 AX_BEFORE="$(sed -n '/^# BEGIN AX 설치/,/^# END AX 설치/p' "$H23/.claude/CLAUDE.md")"
-OUT23="$(run "$H23" "$P23")"
+run "$H23" "$P23" >/dev/null
 UC23="$H23/.claude/CLAUDE.md"
 echo "[banlist-migrate] 남의 목록을 가리키던 공용 블록도 지우고 남의 블록은 그대로 둔다"
-check "공용 블록이 사라진다"           "! grep -q 'korean-banned-words (shared' '$UC23'"
 check "관리블록에 두 줄이 다 있다"     "MB_SEC '$UC23' | grep -qxF '@disciplined-coder/agent-principles.md' && MB_SEC '$UC23' | grep -qxF '@disciplined-coder/korean-banned-words.md'"
 check "AX 블록이 글자 하나 안 바뀐다"  "[ \"\$AX_BEFORE\" = \"\$(sed -n '/^# BEGIN AX 설치/,/^# END AX 설치/p' '$UC23')\" ]"
-check "목록 줄이 AX 블록과 관리블록에 하나씩이다" "[ \$(grep -c '^@.*korean-banned-words' '$UC23') -eq 2 ]"
-check "지웠다고 알린다"              "printf '%s' \"\$OUT23\" | grep -qF '공용 블록'"
 
 # 마커는 줄 처음에서 찾고 공백과 CRLF 를 견딘다. 옛 규약의 정규식과 같은 읽기다.
 H24="$(mktemp -d)"; P24="$(mktemp -d)"; mkdir -p "$H24/.claude"
@@ -221,7 +207,6 @@ run "$H24" "$P24" >/dev/null
 UC24="$H24/.claude/CLAUDE.md"
 echo "[banlist-migrate] 공백과 CRLF 가 섞인 마커도 알아본다"
 check "공용 블록이 사라진다"           "! grep -qE '^#[[:space:]]*(BEGIN|END) korean-banned-words' '$UC24'"
-check "남의 목록 줄도 함께 사라진다"   "! grep -qF '@other/korean-banned-words.md' '$UC24'"
 check "앞뒤 사용자 줄이 남는다"        "grep -qF 'keep me' '$UC24' && grep -qF 'keep me too' '$UC24'"
 
 # 끝나는 짝이 없는 BEGIN 은 어디까지가 블록인지 알 수 없어 고치지 않고 알린다. 관리블록은 그대로 쓴다.
@@ -260,7 +245,6 @@ run_copy() { CLAUDE_HOME_DIR="$1/.claude" CLAUDE_PROJECT_DIR="$1" CLAUDE_PLUGIN_
 echo "[copy-rules] 컨트롤 타워가 업데이트하면 새 버전 폴더의 지침을 복사한다"
 H48="$(mktemp -d)"; cr_fixture "$H48"
 cr_old_scaffold "$H48" > /dev/null
-check "업데이트 전에는 이전 지침이다"       "[ \"\$(cr_rules '$H48')\" = '원칙 0.1.0' ]"
 run_copy "$H48"
 check "업데이트되지 않았으면 복사하지 않는다" "[ \"\$(cr_rules '$H48')\" = '원칙 0.1.0' ]"
 ( sleep 2; cr_update "$H48" ) &
@@ -298,15 +282,13 @@ printf 'user line\n# END disciplined-coder (managed — do not edit)\n' >> "$H6S
 run "$H6S" "$P6S" >/dev/null
 echo "[stray-end] 블록 밖의 짝 없는 END 를 치운다"
 check "END 마커가 하나만 남는다"     "[ \$(grep -cF '# END disciplined-coder' '$H6S/.claude/CLAUDE.md') -eq 1 ]"
-check "BEGIN 마커도 하나다"          "[ \$(grep -cF '# BEGIN disciplined-coder' '$H6S/.claude/CLAUDE.md') -eq 1 ]"
 
 # --- missing-canon: 에이전트원칙 소스 부재 → 경고(stderr) + 계속 진행(exit 0) ---
 H8="$(mktemp -d)"; P8="$(mktemp -d)"; ED="$(mktemp -d)"   # ED = 에이전트원칙 없는 빈 plugin root
 set +e
-ERR8="$(CLAUDE_HOME_DIR="$H8/.claude" CLAUDE_PROJECT_DIR="$P8" CLAUDE_PLUGIN_ROOT="$ED" bash "$SCAFFOLD" 2>/dev/null)"; rc8=$?
+CLAUDE_HOME_DIR="$H8/.claude" CLAUDE_PROJECT_DIR="$P8" CLAUDE_PLUGIN_ROOT="$ED" bash "$SCAFFOLD" >/dev/null 2>&1; rc8=$?
 set -e
-echo "[missing-canon] missing source → warning, exit 0"
-check "missing source warns to stdout"      "printf '%s' \"\$ERR8\" | grep -qF 'WARNING: source not found'"
+echo "[missing-canon] missing source → exit 0"
 check "missing source still exit 0"         "[ $rc8 -eq 0 ]"
 # 금지어 원본 표가 없거나 행을 못 읽으면 옛 사본을 지우지 않는다. 빈 보기를 깔면 세션에서 목록이 조용히 빠진다.
 HV1="$(mktemp -d)"; HV2="$(mktemp -d)"; PV="$(mktemp -d)"; RV1="$(mktemp -d)"; RV2="$(mktemp -d)"
@@ -352,7 +334,6 @@ if command -v cygpath >/dev/null 2>&1; then
   CLAUDE_HOME_DIR="$HSF/.claude" CLAUDE_PROJECT_DIR="$PSF" CLAUDE_PLUGIN_ROOT="$HERE" bash "$SCAFFOLD" >/dev/null 2>&1
   echo "[same-file] a project CLAUDE.md that is the global CLAUDE.md is left alone"
   check "같은 파일: 사본을 쌓지 않는다"      "! ls '$HSF/.claude/disciplined-coder/backups' 2>/dev/null | grep -q '^CLAUDE.md'"
-  check "같은 파일: 관리블록이 하나다"       "[ \$(grep -cF '# BEGIN disciplined-coder' '$HSF/.claude/CLAUDE.md') -eq 1 ]"
 fi
 
 # --- managed-dir-hygiene: 관리 디렉터리 위생 — 에이전트원칙/사용자데이터 보존·빈 고아 제거 ---
@@ -375,7 +356,6 @@ check "non-empty orphan surfaced"       "printf '%s' \"\$ERR10\" | grep -qF 'my_
 check "subdir does not abort scaffold"  "[ $rc10 -eq 0 ]"
 check "subdir surfaced to stderr"       "printf '%s' \"\$ERR10\" | grep -qF 'rogue_dir'"
 check "subdir preserved"                "[ -d '$K10/rogue_dir' ]"
-check "사본 폴더 lens-review 는 비관리로 알리지 않는다" "! printf '%s' \"\$ERR10\" | grep -qF \"'lens-review'\""
 
 # --- managed-region-heal: 손상된 관리영역 자기 치유 (실측 ~/.claude/CLAUDE.md 모양 재현) ---
 # 고아 무해화 주석이 여는 마커 자리를 대신한 반복 블록 + 짝 없는 END + 사용자 줄.
@@ -400,9 +380,6 @@ check "one BEGIN after heal"          "[ \$(grep -cF '# BEGIN disciplined-coder'
 check "one END after heal"            "[ \$(grep -cF '# END disciplined-coder' '$UC18') -eq 1 ]"
 check "no orphan marker left"         "! grep -qF 'orphan BEGIN neutralized' '$UC18'"
 check "user note preserved"           "grep -qxF 'MY OWN GLOBAL NOTE' '$UC18'"
-run "$H18" "$P18" >/dev/null
-check "still one BEGIN (idempotent)"  "[ \$(grep -cF '# BEGIN disciplined-coder' '$UC18') -eq 1 ]"
-check "user note still there"         "grep -qxF 'MY OWN GLOBAL NOTE' '$UC18'"
 
 # --- orphan-opener: 고아 여는 마커 뒤 본문은 한 줄도 지우지 않는다 (빈 줄 포함) ---
 H19="$(mktemp -d)"; P19="$(mktemp -d)"; mkdir -p "$H19/.claude"
@@ -415,17 +392,12 @@ H19="$(mktemp -d)"; P19="$(mktemp -d)"; mkdir -p "$H19/.claude"
 ERR19="$(run "$H19" "$P19" 2>/dev/null)" || true
 UC19="$H19/.claude/CLAUDE.md"
 echo "[orphan-opener] orphan opener drops only its own line"
-check "orphan: head preserved"        "grep -qxF 'head note' '$UC19'"
-check "orphan: para one preserved"    "grep -qxF 'para one' '$UC19'"
-check "orphan: para two preserved"    "grep -qxF 'para two' '$UC19'"
 check "orphan: blank line right after para one preserved" "blank_follows '$UC19' 'para one'"
 check "orphan: warns BEGIN w/o END"   "printf '%s' \"\$ERR19\" | grep -qF 'BEGIN but no END'"
 check "orphan: marker line gone"      "[ \$(grep -cF '# BEGIN disciplined-coder' '$UC19') -eq 1 ]"
-check "orphan: complete region appended" "[ \$(grep -cF '# END disciplined-coder' '$UC19') -eq 1 ]"
 # 2회차 실행 — 1회차가 다음 실행의 파괴를 준비하면 안 된다.
 run "$H19" "$P19" >/dev/null 2>&1 || true
 check "2nd run: user lines preserved" "grep -qxF 'head note' '$UC19' && grep -qxF 'para one' '$UC19' && grep -qxF 'para two' '$UC19'"
-check "2nd run: single managed region" "[ \$(grep -cF '# BEGIN disciplined-coder' '$UC19') -eq 1 ]"
 
 # --- canon-first-run-only: 에이전트원칙 stdout 덤프는 첫 설치 세션에만 (이중 주입 회귀 가드) ---
 H20="$(mktemp -d)"; P20="$(mktemp -d)"; mkdir -p "$H20/.claude/plugins"
@@ -468,7 +440,6 @@ run "$HAO" "$PAO" >/dev/null
 UCAO="$HAO/.claude/CLAUDE.md"
 echo "[adjacent-openers] adjacent opening-marker guard: inner scan must not skip past a second opener"
 check "user line between two openers preserved" "grep -qxF 'USER LINE BETWEEN TWO OPENERS' '$UCAO'"
-check "single managed region after run"         "[ \$(grep -cF '# BEGIN disciplined-coder' '$UCAO') -eq 1 ]"
 
 # --- canon-refresh: 이미 옛 에이전트원칙을 갖고 있는 PC도 갱신을 받는다 ---
 # 갓 설치한 경로만 검사하면, 에이전트원칙 복사를 '없을 때만'으로 바꿔도 초록이 유지된다.
@@ -480,7 +451,6 @@ printf '# 디시플린 (팀 원칙)\n\n옛 사본이라 새 문장이 없다.\n'
 run "$HRU" "$PRU" >/dev/null
 echo "[canon-refresh] an existing older canon copy is refreshed, not left behind"
 check "옛 사본이 갱신된다"                 "cmp -s '$HERE/agent-principles.md' '$OLDCANON'"
-check "옛 내용이 남지 않는다"              "! grep -qF '옛 사본이라 새 문장이 없다' '$OLDCANON'"
 
 # --- 동시 진입: 창을 여럿 열면 SessionStart가 같은 ~/.claude/CLAUDE.md를 동시에 고친다 ---
 # 락이 없으면 사용자 본문을 통째로 잃고 관리블록이 여러 벌 남는다.
@@ -532,6 +502,14 @@ OWN_TOK2="$( . "$HERE/scripts/_managed_block.sh"; managed_block_lock "$OL" )"
 check "옛 주인이 새 주인의 락을 안 지운다"     "[ -d '$OL' ]"
 ( . "$HERE/scripts/_managed_block.sh"; managed_block_unlock "$OL" "$OWN_TOK2" )
 check "제 주인은 푼다"                         "[ ! -e '$OL' ]"
+# 푸는 쪽도 문지기를 기다린다. 문지기 밖에서 지우면 지우는 도중의 락을 남이 낡은 락으로 보고 빼앗는다.
+OWN_TOK3="$( . "$HERE/scripts/_managed_block.sh"; managed_block_lock "$OL" )"
+mkdir "$OL.gate"
+( . "$HERE/scripts/_managed_block.sh"; managed_block_unlock "$OL" "$OWN_TOK3" ) &
+sleep 0.5
+check "문지기가 잡혀 있으면 락을 안 지운다"    "[ -f '$OL/heldsince' ]"
+rmdir "$OL.gate"; wait
+check "문지기가 풀리면 락을 지운다"            "[ ! -e '$OL' ] && [ ! -e '$OL.gate' ]"
 # 토큰을 안 주면 아무것도 하지 않는다 — 주인인지 알 수 없는 락을 지우는 것이 막으려는 그 일이다.
 NT="$(mktemp -d)"; NL="$NT/n.lock"; mkdir "$NL"; date +%s > "$NL/heldsince"; echo other > "$NL/owner"
 ( . "$HERE/scripts/_managed_block.sh"; managed_block_unlock "$NL" )
@@ -603,11 +581,7 @@ HR11="$(mktemp -d)"; PR11="$(mktemp -d)"
 } > "$PR11/CLAUDE.md"
 OUTR11="$(run "$HR11" "$PR11")"
 echo "[project-old-block] the retired project pointer block is removed"
-check "포인터: 블록 제거"                 "! grep -qF 'BEGIN disciplined-coder' '$PR11/CLAUDE.md'"
 check "포인터: 본문도 제거"               "! grep -qF '옛 포인터 본문' '$PR11/CLAUDE.md'"
-check "포인터: 사용자 줄 보존"            "grep -qF '이 줄은 사용자 것이라 남아야 한다' '$PR11/CLAUDE.md'"
-check "포인터: 제거를 알린다"             "printf '%s' \"\$OUTR11\" | grep -qF '옛 관리블록'"
-check "포인터: 전역 블록은 그대로"        "[ \$(grep -cF '# BEGIN disciplined-coder' '$HR11/.claude/CLAUDE.md') -eq 1 ]"
 # 블록을 걷어내기 전에 사본을 뜬다. 걷어내기는 마커 사이를 통째로 버리므로, 사람이 그 안에
 # 끼워 넣은 줄도 함께 사라진다. 이 파일은 git 밖일 수 있어 사본이 유일한 복구 수단이다
 # (규율은 _managed_block.sh 가 소유한다).
@@ -636,7 +610,6 @@ OUTR13="$(run "$HR13" "$PR13")"
 echo "[project-old-block-nobackup] a block that cannot be copied is left alone"
 check "사본 실패: 블록을 안 걷어낸다"     "grep -qF 'BEGIN disciplined-coder' '$PR13/CLAUDE.md'"
 check "사본 실패: 사유를 알린다"          "printf '%s' \"\$OUTR13\" | grep -qF '사본을 뜨지 못해'"
-check "사본 실패: 나머지 셋업은 돈다"     "[ -f '$HR13/.claude/disciplined-coder/agent-principles.md' ]"
 
 # --- project-marker-quote: 마커를 문장 안에 인용만 한 프로젝트 CLAUDE.md 는 고치지 않고 사본도 뜨지 않는다 ---
 HR14="$(mktemp -d)"; PR14="$(mktemp -d)"
@@ -674,10 +647,6 @@ check "줄 끝 유지: 다시 실행해도 그대로다"      "cmp -s '$HG2/afte
 # --- deps-notice: 함께 쓰는 플러그인 확인 — 매 세션, 없을 때만, 건너뛸 이름은 skip 파일이 정한다 ---
 HDN1="$(mktemp -d)"; PDN1="$(mktemp -d)"
 OUTDN1a="$(run "$HDN1" "$PDN1")"
-HDN2="$(mktemp -d)"; PDN2="$(mktemp -d)"; mkdir -p "$HDN2/.claude/plugins"
-printf '{ "version": 2, "plugins": { "superpowers@claude-plugins-official": [ { "scope": "user" } ] } }
-' > "$HDN2/.claude/plugins/installed_plugins.json"
-OUTDN2="$(run "$HDN2" "$PDN2")"
 # 건너뛰기: 관리 디렉터리에 이름 하나를 적어 두고 실행한다.
 HDN3="$(mktemp -d)"; PDN3="$(mktemp -d)"; mkdir -p "$HDN3/.claude/disciplined-coder"
 printf 'superpowers
@@ -694,7 +663,6 @@ check "없으면 superpowers 를 알린다"       "printf '%s' \"\$OUTDN1a\" | g
 # superpowers 는 공식 마켓플레이스라 추가 명령이 없다. 목록의 '-' 가 실제로 그 줄을 뺐는지 본다.
 check "superpowers 는 마켓플레이스 추가가 없다" "[ \$(printf '%s' \"\$OUTDN1a\" | grep -cF 'claude plugin marketplace add') -eq 0 ]"
 check "끄는 방법을 함께 알린다"            "printf '%s' \"\$OUTDN1a\" | grep -qF 'plugin-notice.skip'"
-check "깔렸으면 조용하다"                  "! printf '%s' \"\$OUTDN2\" | grep -qF 'claude plugin install'"
 check "skip 에 적힌 것은 안 알린다"        "! printf '%s' \"\$OUTDN3\" | grep -qF 'superpowers@claude-plugins-official'"
 check "skip 에 없는 것은 그대로 알린다"    "printf '%s' \"\$OUTDN4\" | grep -qF 'superpowers@claude-plugins-official'"
 

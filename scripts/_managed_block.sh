@@ -130,13 +130,21 @@ managed_block_lock() {  # $1=락 디렉터리 경로 → 성공하면 주인 토
 # **자기 것일 때만 지운다.** 토큰이 다르면 그 사이에 락을 빼앗기고 남이 새로 잡은 것이므로, 지우면
 # 남을 임계 구역에 혼자 두는 것이 아니라 둘로 만든다. 토큰을 안 받았으면(옛 호출 형태) 아무것도
 # 하지 않는다 — 주인인지 알 수 없는 락을 지우는 것이 이 함수가 막으려는 바로 그 일이다.
+# 주인 확인과 삭제는 잡는 쪽과 같은 문지기 안에서 한다. 밖에서 지우면 `heldsince` 만 먼저 지워진 순간을
+# 기다리는 쪽이 잡은 시각 없는 락으로 읽어 빼앗고, 늦게 끝난 삭제가 새 주인의 락까지 지운다.
+# 5초 안에 문지기를 못 잡으면 락을 남기고 돌아간다. 남은 락은 나이 상한이 지나면 다음 쪽이 치운다.
 managed_block_unlock() {  # $1=락 디렉터리 경로, $2=managed_block_lock 이 준 토큰
-  local lock="${1:-}" tok="${2:-}" cur
+  local lock="${1:-}" tok="${2:-}" cur n=0
   [ -n "$lock" ] || return 0
   [ -n "$tok" ] || return 0
+  until mkdir "$lock.gate" 2>/dev/null; do
+    n=$((n+1))
+    [ "$n" -lt 100 ] || return 0
+    sleep 0.05
+  done
   cur="$(cat "$lock/owner" 2>/dev/null || true)"
-  [ "$cur" = "$tok" ] || return 0
-  rm -rf "$lock" 2>/dev/null || true
+  if [ "$cur" = "$tok" ]; then rm -rf "$lock" 2>/dev/null || true; fi
+  rmdir "$lock.gate" 2>/dev/null || true
   return 0
 }
 

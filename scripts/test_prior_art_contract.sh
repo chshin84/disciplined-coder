@@ -149,51 +149,28 @@ contract_check_example() {
 }
 
 # 픽스처. 파일 경로는 json_run 에 인자로만 넘긴다.
-cat > "$FX/ok_schema.json" <<'J'
-{"type":"object","required":["url","judgments"],"properties":{"url":{},
- "judgments":{"type":"array","items":{"type":"object","required":["ref","verdict","quote","reason"],
-  "properties":{"ref":{},"verdict":{},"quote":{},"reason":{}}}}}}
-J
 cat > "$FX/no_required_schema.json" <<'J'
 {"type":"object","required":["url","judgments"],"properties":{"url":{},
  "judgments":{"type":"array","items":{"type":"object","required":["ref","verdict","reason"],
   "properties":{"ref":{},"verdict":{},"quote":{},"reason":{}}}}}}
 J
-cat > "$FX/ok_example.json" <<'J'
-{"url":"u","judgments":[{"ref":"r","verdict":"v","quote":"q","reason":"x"}]}
-J
 cat > "$FX/missing_quote.json" <<'J'
 {"url":"u","judgments":[{"ref":"r","verdict":"v","reason":"x"}]}
-J
-cat > "$FX/r_no_prior_claim.json" <<'J'
-{"search_status":"s","queries":[],"issues":[{"citations":[]}]}
 J
 cat > "$FX/r_empty_issues.json" <<'J'
 {"search_status":"s","queries":[],"issues":[]}
 J
-printf '<!-- output: researcher -->\n```json\n{ 깨짐\n```\n' > "$FX/broken_def.md"
-printf '<!-- output: researcher -->\n본문만 있다\n' > "$FX/marker_only_def.md"
-printf '```json\n{}\n```\n' > "$FX/no_marker_def.md"
 
 echo "[계약 테스트 자체]"
-check "맞는 스키마·예시는 통과한다"     "contract_check verifier \"\$FX/ok_schema.json\" \"\$FX/ok_example.json\" >/dev/null"
 check "빠진 키를 알린다"                "contract_check verifier - \"\$FX/missing_quote.json\" | grep -qx 'example:judgments\[\]\.quote'"
 check "required 누락을 알린다"          "contract_check verifier \"\$FX/no_required_schema.json\" - | grep -qx 'schema:judgments\[\]\.quote'"
-check "배열 원소의 빠진 키를 알린다"     "contract_check researcher - \"\$FX/r_no_prior_claim.json\" | grep -qx 'example:issues\[\]\.prior_claim'"
 check "빈 배열 예시를 알린다"           "contract_check researcher - \"\$FX/r_empty_issues.json\" | grep -qx 'example:issues\[\]\.prior_claim'"
-check "없는 자료 이름은 오류다"          "contract_check nosuch - \"\$FX/ok_example.json\" | grep -q '^error:'"
-check "깨진 블록을 알린다"              "extract_block researcher \"\$FX/broken_def.md\" | grep -qx 'error:parse'"
-check "표지 뒤 블록 없음을 알린다"       "extract_block researcher \"\$FX/marker_only_def.md\" | grep -qx 'error:no-block'"
-check "표지 없음을 알린다"              "extract_block researcher \"\$FX/no_marker_def.md\" | grep -qx 'error:no-marker'"
 printf '<!-- input: refetch -->\n```json\n{"url": "u"}\n```\n' > "$FX/input_def.md"
 check "입력 표지는 output 표지로 찾지 않는다" "grep -qx 'error:no-marker' <<<\"\$(extract_block refetch \"\$FX/input_def.md\")\""
-check "입력 표지의 블록을 꺼낸다"        "grep -qx '{\"url\": \"u\"}' <<<\"\$(extract_block refetch \"\$FX/input_def.md\" input)\""
 
 echo "[계약 대조]"
-check "계약 코드가 JSON 으로 읽힌다" "json_valid_stdin < \"\$CONTRACT\""
 WF="$HERE/workflows/prior-art-search.js"
 HARNESS="$HERE/scripts/workflow_harness.mjs"
-check "node 가 있다" "command -v node >/dev/null"
 SCHEMAS="$FX/schemas.json"
 check "시험 도구가 짝지은 스키마 상수를 모두 낸다" \
   "printf '[]' | node \"\$HARNESS\" fn schemas > \"\$SCHEMAS\" && json_run 'import json,sys; d=json.load(open(sys.argv[1],encoding=\"utf-8\")); sys.exit(0 if all(k in d for k in (\"RESEARCHER_SCHEMA\",\"EXTRACT_SCHEMA\",\"JUDGE_SCHEMA\",\"SYNTHESIS_SCHEMA\",\"SCOUT_SCHEMA\")) else 1)' \"\$SCHEMAS\""

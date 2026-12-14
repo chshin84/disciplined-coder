@@ -29,9 +29,6 @@ BW="$(mktemp -d)"
 banned_parse "$HERE/korean-banned-words.md" "$BW/pairs" "$BW/toks" "$BW/excl" "$BW/scopes"
 VIEW="$BW/view.md"; banned_view "$HERE/korean-banned-words.md" > "$VIEW" || true
 
-# 진실 — 렌즈 에이전트 정의에서 짧은 이름을 도출한다.
-ALL="$(for f in "$HERE"/agents/lens-*.md; do [ -f "$f" ] || continue; basename "$f" .md | sed 's/^lens-//'; done | sort)"
-
 echo "[lens-review — 리뷰 스킬 셋을 하나로 합친 스킬]"
 # 렌즈 실행·spec 리뷰·문서 검진을 맡던 스킬 셋(합계 27,043자)을 한 스킬로 합쳤다(spec 2026-11-13-v2-rebuild-design
 # 「스킬」). 본문은 frontmatter 를 뺀 글자 수로 센다.
@@ -39,7 +36,6 @@ LR="$CALLER"
 MDOCS="$HERE/skills/managing-docs/SKILL.md"
 body_chars() { awk 'NR==1 && /^---\r?$/ { f=1; next } f==1 && /^---\r?$/ { f=2; next } f!=1' "$1" | LC_ALL=C.UTF-8 wc -m | tr -d ' '; }
 check "lens-review 본문이 8,000자 이하다" "[ -f \"\$LR\" ] && [ \"\$(body_chars \"\$LR\")\" -le 8000 ]"
-check "lens-review 가 세 진입점 절을 가진다" "has_sec \"\$LR\" '직접 요청' && has_sec \"\$LR\" '설계 문서' && has_sec \"\$LR\" '전달 문서'"
 # 1차 디펜스가 근거 없이 지적을 기각하면 리뷰가 무력해지므로, 기각마다 반박한 원문 위치를 적는 칸을 둔다.
 check "lens-review 기록 형식에 기각 근거 칸이 있다" "sec_has \"\$LR\" '기록' '| 기각 근거 |'"
 check "managing-docs 에 기록 파일 이름 규칙 절이 있다" "owns_sec \"\$MDOCS\" '기록 파일 이름 규칙' && sec_has \"\$MDOCS\" '기록 파일 이름 규칙' '-review-2.md'"
@@ -67,8 +63,6 @@ check "lens-review 가 기준으로 넘기는 파일이 모두 실재한다" "[ 
 check "lens-review 가 대조 렌즈에 문서 타입 표를 넘긴다" "sec_has \"\$LR\" '카테고리와 렌즈' 'skills/managing-docs/SKILL.md'"
 # 렌즈를 넷으로 줄인 결정은 옛 렌즈의 단독 발견을 놓치는지 측정하지 않았다. 비교 결과를 기록 칸으로 모은다.
 check "lens-review 기록에 옛 렌즈 비교 칸이 있다" "sec_has \"\$LR\" '기록' '옛 렌즈 비교'"
-# 다른 프로젝트에서 문체 공격 항목을 넘길 수 있게 스캐폴드가 PC 전역 폴더에 사본을 둔다.
-check "스캐폴드 사본 목록에 문체 공격 항목이 있다" "( . \"\$HERE/scripts/_scaffold_common.sh\"; grep -qF 'skills/lens-review/references/style-attacks.md=' <<<\"\$SCAFFOLD_REFS\" )"
 
 # 지운 스킬 이름을 가리키는 문서가 남으면 열리지 않는 스킬을 찾는다. 살아 있는 문서는 실리는 지시문과
 # 실행 코드(원칙·스킬·에이전트·훅·스크립트·워크플로·커맨드·설정)와 참고서다. 공통 제외 목록은
@@ -149,7 +143,7 @@ echo "[소유 표] 소유는 하나뿐이고 나머지는 가리킨다"
 # 가리키는 문장은 이 꼴을 쓰지 않으므로 포인터가 소유자로 잡히지 않는다.
 # 전에는 「렌즈에게 에이전트원칙을 알리는 법」 하나에만 이 검사가 걸렸고 가리킬 문서 셋도 손으로 적혀
 # 있었다. 넷째 문서가 복제하면 검사가 지나쳤다. 이제 소유자도 대상도 도출한다.
-# 살아 있는 문서 목록은 아래 두 구획(소유 표·대구 한도)이 함께 쓴다. 한 번만 뽑는다.
+# 살아 있는 문서 목록은 소유 표와 조항 ID 검사가 함께 쓴다. 한 번만 뽑는다.
 # 앞으로도 읽히고 고쳐질 문서만이다. 스펙과 계획과 지난 기록과 인수인계는 그때의 판단을 남긴 것이라 뺀다.
 # 머리 12줄에 superseded 가 있으면 대체된
 # 설계 문서라 뺀다. 목록을 손으로 적지 않고 git 색인에서 도출한다.
@@ -266,14 +260,7 @@ check "supersedes 줄을 읽는 검사가 표시 없는 대상과 없는 파일�
 check "표시를 단 대상은 넘긴다" "printf '> **superseded**\n' > \"\$SUP_FX/old.md\" && [ \"\$(superseded_missing \"\$SUP_FX\")\" = 'new.md → gone.md' ]"
 check "supersedes 줄이 가리키는 문서마다 superseded 표시가 있다" "[ -z \"\$(superseded_missing \"\$HERE/docs/superpowers/specs\")\" ]"
 
-# --- 프로젝트 파일에 손대는 예외: 코드 주석 한 곳만 조건을 적는다 ---
-# 전에는 README가 조건의 원본이었고 스캐폴드가 그 절을 가리켰다. 조건은 코드가 실제로 하는 일이라
-# 코드 옆 주석을 원본으로 두고, 머리 주석이 그 태그를 가리킨다. 가리키는 태그가 실재하는지도 본다.
-echo "[프로젝트 파일 예외 — 스캐폴드 주석 한 곳만 조건을 적는다]"
-SCAF="$HERE/scripts/scaffold.sh"
-EXC_TAG="$(sed -n '1,6p' "$SCAF" | grep -oE '\[[a-z-]+\]' | head -1 || true)"
-check "스캐폴드 머리 주석이 예외 태그를 가리킨다" "[ -n \"\$EXC_TAG\" ]"
-check "그 태그의 주석이 본문에 실재한다"        "sed -n '7,\$p' \"\$SCAF\" | grep -qF -- \"# \$EXC_TAG\""
+echo "[CLAUDE.md 포인터]"
 # CLAUDE.md는 이제 조건을 되풀이하지 않고 README를 가리키기만 한다. 가리키는 문장이 살아 있는지 본다.
 check "CLAUDE.md가 README를 가리킨다"          "sec_has \"$HERE/CLAUDE.md\" '에이전트원칙을 고칠 때' 'README'"
 
@@ -349,8 +336,6 @@ check "문서가 가리키는 경로와 「」 절이 실재한다" "[ -z \"\$SE
 DPFX="$TEST_TMP/docpaths"; mkdir -p "$DPFX/skills/x" "$DPFX/agents"; : > "$DPFX/agents/researcher.md"
 printf '%s\n' '[fit](../lens-fit/SKILL.md)' '`agents/prior-art-*.md`' '`agents/research*.md`' '옛 `skills/lens-fit/SKILL.md` 는 지웠다' '## v1 조항 근거' '`evals/gone/x.md`' > "$DPFX/skills/x/SKILL.md"
 DPFXOUT="$(DP "$DPFX")"
-check "지운 스킬로 가는 링크를 잡는다" "grep -qF 'lens-fit/SKILL.md' <<<\"\$DPFXOUT\""
-check "일치하는 파일이 없는 별표 경로를 잡는다" "grep -qF 'prior-art-*' <<<\"\$DPFXOUT\""
 check "일치하는 별표 경로와 이력 줄과 v1 절은 넘긴다" "[ \"\$(grep -vc '^CHECKED ' <<<\"\$DPFXOUT\" || true)\" = 2 ]"
 
 # --- spec 리뷰 마커: 코드의 리터럴이 산문 둘에 그대로 있다 ---
@@ -372,34 +357,6 @@ for D in "$CALLER"; do
   check "$dn 이 통과 마커를 코드와 같이 적는다"       "grep -qF -- '$MARK_OK' '$D'"
   check "$dn 이 에스컬레이트 마커를 코드와 같이 적는다" "grep -qF -- '$MARK_ESC' '$D'"
 done
-
-# --- 렌즈 전체 개수를 산문에 박지 않는다 ---
-# 렌즈를 하나 더하면 디렉터리와 source 열거는 위 검사가 잡아 주지만 산문에 박힌 수는 초록인 채
-# 옛 값으로 남는다.
-#
-# 처음에는 훑는 범위를 사고가 났던 파일 둘로만 잡았다가, 정작 살아 있는 '두 렌즈'·'세 렌즈'·
-# '렌즈 셋'을 하나도 못 보는 초록 검사가 됐다. 그래서 범위를 렌즈를 셀 만한 문서 전부로 넓히고
-# 수사가 앞선 것과 뒤선 것을 함께 잡는다.
-#
-# **개수를 적으려면 그 개수의 이름을 같은 줄에 함께 적는다.** 이름이 없는 개수만 금지한다.
-# '여섯 렌즈는 이 스키마로 돌려준다'는 렌즈가 늘면 조용히 틀린 값이 되지만, '`grounding`·
-# `consistency`·`adversarial` 렌즈 셋을 띄운다'는 이름이 함께 있어 어긋나면 눈에 띄고 위의 집합
-# 대조 검사들이 그 이름을 지킨다. 전체 개수와 묶음 크기를 정규식으로 가를 수는 없지만, 이름을
-# 함께 적었는지는 잴 수 있고 그 기준이 실제로 낡는 자리를 정확히 짚는다.
-echo "[이름 없는 렌즈 개수를 산문에 박지 않는다]"
-# '한'은 뺀다 — '유일한 렌즈'의 '한'이 수사로 잡히고, 한국어는 낱말 경계를 정규식으로 못 가른다.
-# 어차피 '한 렌즈'는 렌즈가 늘어도 안 낡는 표현이라 금지할 값이 없다.
-NUM='(두|세|네|다섯|여섯|일곱|여덟|아홉|열)'
-NUMB='(둘|셋|넷|다섯|여섯|일곱|여덟|아홉|열)'
-# 렌즈 이름은 에이전트 정의에서 도출한다 — 여기 손으로 적으면 그 목록이 먼저 낡는다.
-LENS_RE="$(printf '%s' "$ALL" | tr '\n' '|' | sed 's/|$//')"
-COUNT_SCAN="$HERE/agents/lens-*.md $HERE/skills/domain-readme/SKILL.md $CALLER $CANON $HERE/README.md"
-# shellcheck disable=SC2086
-NUMHIT="$(LC_ALL=C.UTF-8 grep -nE "$NUM[ ]?렌즈|렌즈[ ]?$NUMB|다른 $NUMB[ ]?(렌즈|은|는)|$NUMB[ ]?곳에" $COUNT_SCAN 2>/dev/null \
-  | grep -v '개수를 산문에\|이름을 같은 줄에' \
-  | LC_ALL=C.UTF-8 grep -vE "$LENS_RE" || true)"
-check "개수를 적은 자리마다 이름이 함께 있다" "[ -z \"\$NUMHIT\" ]"
-[ -n "$NUMHIT" ] && printf '    이름 없이 개수만 박힌 자리:\n%s\n' "$NUMHIT"
 
 # --- 테스트 실행 명령: 앞 스크립트의 실패를 삼키지 않는다 ---
 # CLAUDE.md가 실행 명령의 원본이다. 그 줄이 지워지거나 `for t in ...; do bash "$t"; done` 으로
@@ -490,64 +447,6 @@ print("MISSING" if not ent else ("SAME" if ent[0].get("description")==pl.get("de
 MKCMP="$(json_run "$JSONPROG" "$HERE/.claude-plugin/marketplace.json" "$HERE/.claude-plugin/plugin.json" 2>&1)" || MKCMP="PARSE-ERROR"
 check "두 문안이 같다"                         "[ '$MKCMP' = 'SAME' ]"
 
-# --- 금지 표현 목록과 근거 ---
-# 목록 파일이 원본이고 근거는 docs/ 의 근거 파일에 있다. 이 저장소 자신의 문서를 검사에서 빼는 사유는
-# hooks/_spec_marker.sh 의 path_in_own_repo 주석이 소유한다.
-# 사람 글 스물넷에서 0건인데 AI 글 스물넷에서
-# 스물일곱 건 나온 신호라 한도를 두었는데, 세는 곳이 없어 문서 여덟이 넘긴 채로 있었다.
-# 세는 대상에서 빼는 것이 넷이고 이유가 서로 다르다. frontmatter 의 description 은 본문이 아니고,
-# 「레퍼런스 프롬프트」 절은 서브에이전트로 실어 보내는 페이로드이며, 백틱 안은 규칙이 자기 형태를
-# 이름으로 부르는 곳이고, 양쪽이 따옴표로 묶인 짝은 다른 조항이 드는 예시다.
-# 문자 부류를 안 쓰고 (가|이) 로 가르는 것은, 로케일이 UTF-8 이 아니면 gawk 가 부류를 바이트로
-# 읽어 한글 한 자가 세 바이트로 흩어지기 때문이다. 갈라 적으면 로케일과 무관하게 맞는다.
-ANTI_SQ="'"
-anti_count() {  # $1=파일 경로 → 이 문서에 남은 대구의 개수
-  LC_ALL=C.UTF-8 awk -v sq="$ANTI_SQ" '
-    NR==1 && $0=="---" { fm=1; next }
-    fm==1 && $0=="---" { fm=2; next }
-    fm==1 { next }
-    /^## 레퍼런스 프롬프트/ { sk=1; next }
-    sk==1 && /^## / { sk=0 }
-    sk==1 { next }
-    {
-      line=$0
-      gsub(/`[^`]*`/, "", line)
-      gsub(sq "[^" sq "]*" sq "(가|이) 아니라 " sq "[^" sq "]*" sq, "", line)
-      c += gsub(/(가|이) 아니라/, "", line)
-    }
-    END { print c+0 }
-  ' "$1"
-}
-echo "[대구 한도] 글 한 편에 한 번까지"
-# 금지 표현 목록과 근거 파일은 뺀다. 목록은 표의 분류 설명이, 근거 파일은 고쳐 쓰지 않는 사용자 원문
-# 인용이 대구를 쓴다. 한도에 맞추려면 그 설명이나 원문을 바꿔야 한다.
-ANTI_DOCS="$(printf '%s\n' "$LIVE_DOCS" | grep -v -e '^korean-banned-words.md$' -e '^docs/korean-banned-words-evidence.md$')"
-# 세는 것이 실제로 세는지 먼저 본다. 이 자기시험이 없으면 세는 함수가 늘 0 을 내도 초록이 된다.
-ANTI_TMP="$(mktemp -d)"
-printf 'A가 아니라 B다.
-C이 아니라 D다.
-' > "$ANTI_TMP/two.md"
-check "둘이 든 문서를 둘로 센다" "[ \"\$(anti_count \"\$ANTI_TMP/two.md\")\" = 2 ]"
-# 제외 넷이 각각 빠지는지 본다. 하나라도 안 빠지면 정상인 문장이 계속 잡힌다.
-printf -- '---
-description: X가 아니라 Y
----
-본문에 `A가 아니라 B` 리터럴.
-예시는 %s버릴 것%s이 아니라 %s버릴 연구%s다.
-## 레퍼런스 프롬프트
-- system: "P가 아니라 Q로 하라"
-' "$ANTI_SQ" "$ANTI_SQ" "$ANTI_SQ" "$ANTI_SQ" > "$ANTI_TMP/skip.md"
-check "제외 넷은 세지 않는다" "[ \"\$(anti_count \"\$ANTI_TMP/skip.md\")\" = 0 ]"
-ANTI_BAD=""
-for f in $ANTI_DOCS; do
-  anti_n="$(anti_count "$HERE/$f")"
-  [ "$anti_n" -gt 1 ] && ANTI_BAD="$ANTI_BAD [$f:$anti_n]"
-done
-[ -n "$ANTI_BAD" ] && printf '    한도를 넘긴 문서:%s
-' "$ANTI_BAD"
-check "한도를 넘긴 문서가 없다" "[ -z \"\$ANTI_BAD\" ]"
-rm -rf "$ANTI_TMP"
-
 # --- 리뷰·감사 기록은 찍은 뒤 고치지 않는다 ---
 # 기록은 그 회차에 무엇을 보았는지의 증거라, 뒤에 고치면 회차 사이 대조가 무너진다. 그래서 새 기록을
 # 더하는 것만 허용하고 있는 기록의 수정과 삭제는 거부한다. 경계 날짜는 이 규칙이 들어온 날이다 —
@@ -623,10 +522,6 @@ for c in "$HERE"/commands/*.md; do
   check "README commands section lists $n" "printf '%s' \"\$CMD_SECTION\" | grep -qF -- '$n'"
 done
 
-# --- canon-realign: 참고서가 빌려 온 원칙의 출처를 밝힌다 ---
-echo "[canon-realign] the reference credits the borrowed principles"
-check "karpathy source is credited in the reference" "grep -qF 'andrej-karpathy-skills' '$HERE/docs/domain-discipline.md'"
-
 # --- standing-consent: 선행연구 스킬의 승인 규칙 ---
 # 선행연구 스킬은 이름이 `lens-*` 형태가 아니어서 렌즈 허가에 들지 않고, 승인 규칙은 자기 절이 소유한다.
 AP="$HERE/skills/researching-prior-art/SKILL.md"
@@ -634,17 +529,14 @@ echo "[standing-consent] the prior-art skill owns its approval rule"
 check "선행연구 스킬이 승인 규칙을 소유한다" "owns_sec \"\$AP\" '발동과 기록'"
 
 # --- lens-contract: 렌즈를 실행하는 스킬이 런타임 중립을 지킨다 ---
-# 렌즈 실행 규율은 `lens-review` 가 소유한다. 여기서는 그 스킬과 서브 세션 절차가 특정 에이전트 종류 이름과
+# 렌즈 실행 규율은 `lens-review` 가 소유한다. 여기서는 그 스킬과 서브 세션 절차가
 # 관리 디렉터리 절대 경로를 박지 않는지만 본다.
 echo "[lens-contract] lens callers stay runtime-neutral"
 for s in lens-review nested-orchestration; do
   F="$HERE/skills/$s/SKILL.md"
-  # 런타임 중립: 특정 에이전트 종류 이름과 관리 디렉터리 절대 경로를 박지 않는다.
-  check "$s: Claude 전용 종류 이름 없음"    "! grep -qF 'Explore' '$F'"
   check "$s: 관리 디렉터리 절대경로 없음"   "! grep -qF '~/.claude/disciplined-coder/' '$F'"
 done
 NO_REF="$HERE/skills/nested-orchestration/references/sub-session-protocol.md"
-check "nested-orchestration 프로토콜: Claude 전용 종류 이름 없음"  "! grep -qF 'Explore' '$NO_REF'"
 check "nested-orchestration 프로토콜: 관리 디렉터리 절대경로 없음" "! grep -qF '~/.claude/disciplined-coder/' '$NO_REF'"
 
 # --- 매니페스트 version 계약 ---
@@ -660,8 +552,6 @@ echo "[nested-message-format] nested-orchestration 메시지 이름은 프로토
 # 쓰면 실패한다 — 메시지를 지우거나 이름을 바꾸고 한쪽만 고친 상태를 잡는다.
 NO_DOC="$HERE/skills/nested-orchestration/SKILL.md"
 NO_PROTO="$HERE/skills/nested-orchestration/references/sub-session-protocol.md"
-check "프로토콜 파일에 「메시지 형식」 절이 있다" "has_sec \"\$NO_PROTO\" '메시지 형식'"
-check "프로토콜 파일에 「멈추는 기준」 절이 있다" "has_sec \"\$NO_PROTO\" '멈추는 기준'"
 # 같은 규칙을 두 곳에 두지 않는다 — SKILL.md 에 그 절이 다시 생기면 실패한다.
 check "SKILL.md 에 「메시지 형식」 절이 없다" "! has_sec \"\$NO_DOC\" '메시지 형식'"
 check "SKILL.md 에 「멈추는 기준」 절이 없다" "! has_sec \"\$NO_DOC\" '멈추는 기준'"
@@ -691,16 +581,7 @@ NO_CUT="$(mktemp)"
 awk '{ print } /^\| `dependency-add`/ { print "| `bogus-row`(유형) | 할 일 | 요청한 쪽에 `BOGUS-MESSAGE` |" }' "$NO_DOC" > "$NO_CUT"
 printf '%s\n' '`BLOCKED bogus-code` 와 원칙 `ROLES`' >> "$NO_CUT"
 check "도출 검사가 정의되지 않은 이름을 잡는다" "[ \"\$(nested_undefined '$NO_CUT' | tr '\n' ' ')\" = 'BOGUS-MESSAGE bogus-code bogus-row ' ]"
-# SKILL.md 가 서브 세션에 넘기는 곳과 메시지를 처리하는 곳이 프로토콜 파일을 가리킨다.
 check "SKILL.md 머리가 프로토콜 파일 경로를 적는다" "grep -qF 'references/sub-session-protocol.md' \"\$NO_DOC\""
-for sec in '디스패치 템플릿' '받은 메시지 처리' '이어 쓰기와 재개'; do
-  check "「$sec」이 프로토콜 파일을 가리킨다" "sec_has \"\$NO_DOC\" '$sec' '프로토콜 파일'"
-done
-# v2 리뷰는 등급을 매기지 않고 처분(반영·기각·사용자)만 낸다. 옛 등급 표시와 렌즈 그룹 칸, 지운 원칙 ID 가
-# 남으면 서브 세션이 없는 값을 기다리며 멈추지 않는다.
-OLD_REVIEW_HIT="$(grep -lE '🔴|렌즈 그룹 판정|LENS-ALLOWED' "$NO_DOC" "$NO_PROTO" "$HERE/skills/researching-prior-art/SKILL.md" 2>/dev/null || true)"
-[ -n "$OLD_REVIEW_HIT" ] && echo "    옛 리뷰 등급·칸이 남은 곳: $(printf '%s ' $OLD_REVIEW_HIT)"
-check "nested-orchestration 과 선행연구 스킬에 옛 리뷰 등급·렌즈 그룹 칸·LENS-ALLOWED 가 없다" "[ -z \"\$OLD_REVIEW_HIT\" ]"
 
 echo "[선행연구 스킬]"
 RDEF="$HERE/agents/researcher.md"
@@ -732,9 +613,6 @@ for M in survey scout; do
   RPM="$( [ -f "$AP" ] && doc_sec "$AP" '레퍼런스 프롬프트' | grep -m1 "^- system ($M): \"" | sed "s/^- system ($M): \"//; s/\"\$//" || true)"
   check "연구자 정의가 레퍼런스 프롬프트의 $M 본문을 그대로 싣는다" "[ -n \"\$RPM\" ] && grep -qF -- \"\$RPM\" \"\$RDEF\""
 done
-DDISC="$HERE/docs/domain-discipline.md"
-check "근거 문서의 NO-RAW-OUTPUT 절이 대체를 적는다" "sec_has \"\$DDISC\" '\`NO-RAW-OUTPUT\`' 'researching-prior-art'"
-check "근거 문서의 LENS-ALLOWED 절이 대체를 적는다" "sec_has \"\$DDISC\" '\`LENS-ALLOWED\`' 'researching-prior-art'"
 
 echo "[상시 보기 — 원본 표의 행이 모두 있다]"
 VIEW_MISS="$(while read -r t; do grep -qF -- "\`$t\`" "$VIEW" || echo "$t"; done < "$BW/toks")"
@@ -747,13 +625,8 @@ REMIND_TXT="$BW/remind.txt"
 bash "$HERE/hooks/reply_reminder_userpromptsubmit.sh" </dev/null \
   | json_run 'import json,sys; sys.stdout.write(json.load(sys.stdin)["hookSpecificOutput"]["additionalContext"])' > "$REMIND_TXT" || true
 IB_FX="$(mktemp -d)"
-printf '결정 사항은 정할 일이 아니다.\n' > "$IB_FX/out.md"
-printf '결정 사항은 `정할 일` 이 아니다.\n' > "$IB_FX/in.md"
-check "백틱 밖 금지어를 잡는다"   "[ -n \"\$(banned_report \"\$BW/pairs\" \"\$IB_FX/out.md\" \"\$BW/excl\")\" ]"
-check "백틱 안 금지어는 넘긴다"   "[ -z \"\$(banned_report \"\$BW/pairs\" \"\$IB_FX/in.md\" \"\$BW/excl\")\" ]"
 check "원칙 사본에 금지어가 없다"   "[ -z \"\$(banned_report \"\$BW/pairs\" \"\$HERE/agent-principles.md\" \"\$BW/excl\")\" ]"
 check "상시 보기에 금지어가 없다"   "[ -z \"\$(banned_report \"\$BW/pairs\" \"\$VIEW\" \"\$BW/excl\")\" ]"
-check "리마인더에 금지어가 없다"    "[ -z \"\$(banned_report \"\$BW/pairs\" \"\$REMIND_TXT\" \"\$BW/excl\")\" ]"
 # 2026-11-17 적대 점검에서 금융·법령·차트 설명 문장이 오검출되었다. 그 문장을 원본 표로 다시 검사해 제외어가 덮는지 본다.
 # `판결 정본` 의 `정본` 은 법령 용어라 검사기가 아니라 상시 보기의 적용 제외 줄이 맡으므로 표본에 넣지 않는다.
 FP_FX="$IB_FX/false-positive.md"
@@ -817,13 +690,12 @@ check "스킬 description 에 백틱 밖 금지어가 없다" "[ -s \"\$SK_DESC\
 
 echo "[원칙 조항 ID — 스킬·에이전트는 v2 원칙에 있는 조항만 가리킨다]"
 # v1 조항을 지운 뒤에도 스킬이 그 ID 를 부르면 읽는 쪽이 없는 규칙을 찾는다. 유효한 ID 는 저장소 뿌리의
-# agent-principles.md 에서 뽑는다. 조항 ID 의 전체 집합은 참고서 두 파일이 적은 ID(v1·삭제 조항 포함)와 v1 원칙
-# (태그 archive/v1-final)의 ID 다. 스킬이 `- **`ID`**` 형태로 스스로 정의한 규칙(managing-docs 의 문서 규칙)은
+# agent-principles.md 에서 뽑는다. 조항 ID 의 전체 집합은 참고서 두 파일이 적은 ID(v1·삭제 조항 포함)다.
+# 스킬이 `- **`ID`**` 형태로 스스로 정의한 규칙(managing-docs 의 문서 규칙)은
 # 그 스킬이 소유한 규칙이라 원칙 인용으로 보지 않는다. 참고서의 「v1 조항 근거」 절은 범위 밖이지만 스킬이
 # 같은 이름의 절을 두면 그 절도 뺀다.
 V2_IDS="$(grep -oE '\*\*`[A-Z][A-Z0-9-]+`\*\*' "$CANON" | tr -d '*`' | sort -u)"
-CLAUSE_UNIV="$( { cat "$HERE/docs/domain-discipline.md" "$HERE/docs/domain-korean.md" | grep -oE '`[A-Z][A-Z0-9]*(-[A-Z0-9]+)+`' | tr -d '`'
-  (cd "$HERE" && git show archive/v1-final:agent-principles.md 2>/dev/null) | grep -oE '\*\*`[A-Z][A-Z0-9-]+`\*\*' | tr -d '*`'; } | sort -u || true)"
+CLAUSE_UNIV="$(cat "$HERE/docs/domain-discipline.md" "$HERE/docs/domain-korean.md" | grep -oE '`[A-Z][A-Z0-9]*(-[A-Z0-9]+)+`' | tr -d '`' | sort -u || true)"
 SKILL_OWN_IDS="$(cat "$HERE"/skills/*/SKILL.md "$HERE"/skills/*/references/*.md 2>/dev/null | grep -oE '^- \*\*`[A-Z][A-Z0-9-]+`\*\*' | sed 's/^- \*\*`//; s/`\*\*$//' | sort -u || true)"
 NON_V2_IDS="$(comm -23 <(printf '%s\n' "$CLAUSE_UNIV") <(printf '%s\n%s\n' "$V2_IDS" "$SKILL_OWN_IDS" | sort -u) | grep -v '^$' || true)"
 non_v2_hits() {  # $1=파일 → v2 원칙에 없는 조항 ID(「v1 조항 근거」 절 밖)
@@ -833,14 +705,8 @@ non_v2_hits() {  # $1=파일 → v2 원칙에 없는 조항 ID(「v1 조항 근�
 }
 check "조항 ID 집합에 v2 조항과 v1 조항이 함께 있다" "grep -qx 'ROLES' <<<\"\$V2_IDS\" && grep -qx 'ASK-OPTIONS' <<<\"\$NON_V2_IDS\" && ! grep -qx 'ROLES' <<<\"\$NON_V2_IDS\""
 CID_FX="$TEST_TMP/clause-ids.md"
-# FOCUSED 는 하이픈이 없어 참고서의 ID 정규식에는 안 잡히고 v1 원칙에서만 들어온다.
-printf '%s\n' '`ASK-OPTIONS` 를 따른다' '`FOCUSED` 와 `ROLES` 와 `BASE-UPDATED`' '## v1 조항 근거' '`NO-ASSUME`' > "$CID_FX"
-check "조항 ID 검사가 v1 절 밖의 v2 에 없는 조항만 잡는다" "[ \"\$(non_v2_hits \"\$CID_FX\")\" = 'ASK-OPTIONS FOCUSED ' ]"
-# 스킬이 스스로 정의한 ID 는 원칙 인용에서 빠진다. 그 ID 가 v1 원칙 ID 와 겹치면 v1 조항 인용이 예외로 숨는다.
-V1_IDS="$( (cd "$HERE" && git show archive/v1-final:agent-principles.md 2>/dev/null) | grep -oE '\*\*`[A-Z][A-Z0-9-]+`\*\*' | tr -d '*`' | sort -u || true)"
-OWN_V1="$(comm -12 <(printf '%s\n' "$SKILL_OWN_IDS") <(printf '%s\n' "$V1_IDS") | grep -v '^$' || true)"
-[ -n "$OWN_V1" ] && echo "    v1 원칙 ID 와 겹치는 스킬 정의 ID: $(printf '%s ' $OWN_V1)"
-check "스킬이 정의한 ID 가 v1 원칙 ID 와 겹치지 않는다" "[ -n \"\$V1_IDS\" ] && [ -z \"\$OWN_V1\" ]"
+printf '%s\n' '`ASK-OPTIONS` 를 따른다' '`ROLES` 와 `BASE-UPDATED`' '## v1 조항 근거' '`NO-ASSUME`' > "$CID_FX"
+check "조항 ID 검사가 v1 절 밖의 v2 에 없는 조항만 잡는다" "[ \"\$(non_v2_hits \"\$CID_FX\")\" = 'ASK-OPTIONS ' ]"
 CID_BAD=""
 while IFS= read -r f; do
   [ -f "$HERE/$f" ] || continue

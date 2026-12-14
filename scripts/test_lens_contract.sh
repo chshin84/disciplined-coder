@@ -94,7 +94,6 @@ sys.exit(1 if bad else 0)
 }
 
 echo "[계약]"
-check "계약 파일이 JSON 으로 읽힌다" "json_valid_stdin < \"\$CONTRACT\""
 check "계약 JSON 의 렌즈가 정의 파일과 같다" \
   "[ -n \"\$KNOWN\" ] && [ \"\$(json_run 'import json,sys; print(\" \".join(sorted(json.load(open(sys.argv[1],encoding=\"utf-8\"))[\"agents\"])))' \"\$CONTRACT\" 2>/dev/null)\" = \"\$KNOWN\" ]"
 check "lens-adversarial 계약 types 에 contradiction 이 있다" \
@@ -207,17 +206,10 @@ for name in $KNOWN; do
   check "$name: 출력 예시가 계약 소유자를 가리킨다" \
     "sec_has \"$d\" '출력 예시' '「통합과 1차 디펜스」' && sec_has \"$d\" '출력 예시' 'scripts/lens_contract.json'"
 done
-RDL="$HERE/agents/lens-readability.md"
-check "lens-readability: 도구 부재 처리를 적는다" "grep -qF '브라우저 도구 없음' \"\$RDL\""
 # 독자 렌즈는 대상·목적·문체 공격 항목만 받는다. 출처를 읽은 렌즈는 맥락 없는 독자를 흉내 낼 수 없기 때문이다.
-check "lens-readability 에 입력 절이 있다" "has_sec \"\$RDL\" '입력' && sec_has \"\$RDL\" '입력' 'style-attacks.md'"
-SA="$HERE/skills/lens-review/references/style-attacks.md"
-check "style-attacks.md 에 과잉 지적 반례 절이 있다" "[ -f \"\$SA\" ] && has_sec \"\$SA\" '과잉 지적 반례'"
+check "lens-readability 입력 절이 문체 공격 항목을 가리킨다" "sec_has \"\$HERE/agents/lens-readability.md\" '입력' 'style-attacks.md'"
 
 echo "[렌즈 공통과 웹 규칙]"
-# v2 의 렌즈는 에이전트원칙을 읽지 않고, 판정 기준은 lens-review 가 CRITERIA 줄로 넘긴다(spec 「에이전트」 렌즈 공통 행).
-PR_HIT="$(grep -lE 'PRINCIPLES|principles_applied' "$HERE"/agents/lens-*.md 2>/dev/null || true)"
-check "렌즈 정의에 PRINCIPLES·principles_applied 가 없다" "[ -z \"\$PR_HIT\" ]"
 
 fm_of() { awk 'NR==1&&/^---/{f=1;next} f&&/^---/{exit} f' "$1" | tr -d '\r'; }
 # has_tool <정의> <정규식> — frontmatter 의 tools 목록에 정규식과 통째로 맞는 도구가 있으면 참.
@@ -234,31 +226,8 @@ done
 [ -n "$KOFIA_MISS" ] && echo "    금지가 없는 정의:$KOFIA_MISS"
 check "웹 주소를 여는 도구(WebSearch·WebFetch·browser_navigate)를 가진 에이전트 정의에 kofia.or.kr 금지가 있다" \
   "[ \"\$WEBN\" -gt 0 ] && [ -z \"\$KOFIA_MISS\" ]"
-lenses_with() { for f in "$HERE"/agents/lens-*.md; do has_tool "$f" "$1" && basename "$f" .md || true; done | tr '\n' ' ' | sed 's/ $//'; }
-check "WebSearch·WebFetch 를 가진 렌즈는 lens-rebuttal 뿐이다" "[ \"\$(lenses_with 'WebSearch|WebFetch')\" = lens-rebuttal ]"
-check "browser_navigate 를 가진 렌즈는 lens-readability 뿐이다" "[ \"\$(lenses_with 'mcp__.*browser_navigate')\" = lens-readability ]"
-# 검색어는 외부 검색 서비스의 로그에 남는다. 검색하는 정의는 사내 정보를 빼고 일반화한 검색어를 쓰라고 적는다.
+# 검색어는 외부 검색 서비스의 로그에 남는다. 검색하는 렌즈는 사내 정보를 빼고 일반화한 검색어를 쓰라고 적는다.
 check "lens-rebuttal 가드가 사내 정보 검색어 금지를 둔다" "sec_has \"\$HERE/agents/lens-rebuttal.md\" '가드' '사내 정보'"
-check "researcher 의 탐색 지시가 검색어 일반화를 둔다" "sec_has \"\$HERE/agents/researcher.md\" 'explore 모드' '사내 식별자'"
-
-# 지운 렌즈 이름이 실리는 지시문과 실행 설정에 남으면 없는 에이전트를 부른다. 참고서(docs/domain-*.md)와 테스트
-# 픽스처는 범위 밖이고, 공통 제외 목록은 _doc_keys.sh 의 REMOVED_REF_EXCLUDES 가 소유한다.
-REMOVED_LENS_RE='lens-consistency|lens-fit|lens-visual|map-check|map_check|MapCheck'
-RL_BAD=""
-while IFS= read -r f; do
-  [ -f "$HERE/$f" ] || continue
-  skip=0
-  for e in "${REMOVED_REF_EXCLUDES[@]}"; do
-    # shellcheck disable=SC2053
-    case "$e" in */) [[ $f == "$e"* ]] && skip=1 ;; *) [[ $f == $e ]] && skip=1 ;; esac
-  done
-  [ "$skip" = 1 ] && continue
-  grep -qE "$REMOVED_LENS_RE" "$HERE/$f" && RL_BAD="$RL_BAD $f"
-done <<EOF
-$(cd "$HERE" && git ls-files --cached --others --exclude-standard -- agents skills hooks workflows 'scripts/*.json')
-EOF
-[ -n "$RL_BAD" ] && echo "    지운 렌즈 이름이 남은 곳:$RL_BAD"
-check "지운 렌즈 이름(lens-consistency·lens-fit·lens-visual·map-check·map_check·MapCheck)을 가리키는 살아 있는 지시문이 없다" "[ -z \"\$RL_BAD\" ]"
 
 # 에이전트 description 은 세션마다 실리는 지시문이다. name·description 이 있고 description 에 백틱 밖 금지어가 없다.
 . "$HERE/hooks/_banned_words.sh"

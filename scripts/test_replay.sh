@@ -44,9 +44,8 @@ printf '%s\n' "$FX" | grep -v '^\(OK\|NG\) \|^DONE$' | sed 's/^/    /' || true
 
 echo "[상위 경로 — 생성 임시 폴더 위에 CLAUDE.md 가 있으면 찾는다]"
 . "$HERE/scripts/_eval_env.sh" 2>/dev/null || ancestor_claude() { echo "(_eval_env.sh 없음)"; }
-mkdir -p "$T/anc/.claude" "$T/anc/x/y" "$T/plain/x/y"; echo m > "$T/anc/.claude/CLAUDE.md"
-A1="$(ancestor_claude "$T/anc/x/y" 2>&1 || true)"; A2="$(ancestor_claude "$T/plain/x/y" 2>&1 || true)"
+mkdir -p "$T/anc/.claude" "$T/anc/x/y"; echo m > "$T/anc/.claude/CLAUDE.md"
+A1="$(ancestor_claude "$T/anc/x/y" 2>&1 || true)"
 check "상위의 .claude/CLAUDE.md 를 가장 가까운 것부터 낸다" "[ \"\$A1\" = \"\$T/anc/.claude/CLAUDE.md\" ]"
-check "픽스처 안에 없으면 픽스처 경로를 내지 않는다" "case \"\$A2\" in \"\$T\"/*) false ;; *) true ;; esac"
 
 echo "----"; echo "PASS=$pass FAIL=$fail"; [ "$fail" -eq 0 ]

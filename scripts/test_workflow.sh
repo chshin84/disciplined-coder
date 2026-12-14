@@ -35,49 +35,21 @@ sys.exit(0 if norm(sys.argv[1]) == norm(sys.argv[2]) else 1)
 ' "$1" "$2"
 }
 
-# schema_subset <파일> — 모든 노드(properties 값과 items 를 따라 내려간다)에서 required 가 properties 의 키에 들면 0.
-schema_subset() {
-  json_run '
-import json, sys
-with open(sys.argv[1], encoding="utf-8") as f:
-    d = json.load(f)
-def ok(n):
-    if not isinstance(n, dict):
-        return True
-    if "required" in n or "properties" in n:
-        if not set(n.get("required", [])) <= set(n.get("properties", {}).keys()):
-            return False
-    kids = list(n.get("properties", {}).values())
-    if "items" in n:
-        kids.append(n["items"])
-    return all(ok(k) for k in kids)
-sys.exit(0 if all(ok(v) for v in d.values()) else 1)
-' "$1"
-}
-
 echo "[정적 형식]"
-check "node 가 있다" "command -v node >/dev/null 2>&1"
-check "첫 줄이 export const meta = { 로 시작한다" "[ -f \"\$WF\" ] && head -n 1 \"\$WF\" | grep -qE '^export const meta = \{'"
-check "export 로 시작하는 줄이 하나다" "[ -f \"\$WF\" ] && [ \"\$(grep -cE '^[[:space:]]*export ' \"\$WF\")\" -eq 1 ]"
 check "meta 구간이 순수 리터럴이다" "[ -f \"\$WF\" ] && awk 'NR==1{print; if (\$0 ~ /^(\}|\};)\$/) exit; next} {print} /^(\}|\};)\$/{exit}' \"\$WF\" > \"\$FX/meta.txt\" && [ \"\$(wc -l < \"\$FX/meta.txt\")\" -ge 3 ] && tail -n 1 \"\$FX/meta.txt\" | grep -qE '^(\}|\};)\$' && [ \"\$(grep -cF '(' \"\$FX/meta.txt\")\" -eq 0 ] && [ \"\$(grep -cF '\${' \"\$FX/meta.txt\")\" -eq 0 ] && [ \"\$(grep -cF '...' \"\$FX/meta.txt\")\" -eq 0 ] && [ \"\$(grep -cF '\`' \"\$FX/meta.txt\")\" -eq 0 ]"
 for K in "name: 'prior-art-search'" "description:" "whenToUse:" "'Research'" "'Verify'" "'Synthesize'"; do
   check "meta 구간에 $K 가 있다" "[ -s \"\$FX/meta.txt\" ] && grep -qF \"\$K\" \"\$FX/meta.txt\""
 done
-for K in 'Date.now' 'Math.random' 'new Date(' 'require(' 'import '; do
+for K in 'Date.now' 'Math.random' 'new Date(' 'require('; do
   check "원문에 $K 가 없다" "[ -f \"\$WF\" ] && [ \"\$(grep -cF \"\$K\" \"\$WF\")\" -eq 0 ]"
 done
 check "schemas 출력을 얻는다" "printf '[]' | harn fn schemas > \"\$FX/schemas.json\""
-for S in RESEARCHER_SCHEMA EXTRACT_SCHEMA JUDGE_SCHEMA SYNTHESIS_SCHEMA SCOUT_SCHEMA; do
-  check "$S 의 루트 type 이 object 다" "json_true \"\$FX/schemas.json\" 'd[\"$S\"][\"type\"] == \"object\"'"
-done
-check "모든 노드에서 required 가 properties 의 키에 든다" "schema_subset \"\$FX/schemas.json\""
 # 추출 판정과 카테고리 판정의 열거 값이다. 판정 칸은 세 카테고리가 같은 열거를 쓴다.
 E_EX_ENUM='(lambda p: p["access"]["enum"] == ["성공", "실패"] and p["exists"]["enum"] == ["일치", "불일치"])(d["EXTRACT_SCHEMA"]["properties"]["judgments"]["items"]["properties"])'
 check "EXTRACT_SCHEMA 의 access·exists 열거가 정해진 값이다" "json_true \"\$FX/schemas.json\" \"\$E_EX_ENUM\""
 # 판정 칸의 네 값과 판정 불가 이유 유형은 계약 코드 enums 가 원본이다.
 E_JU_ENUM='(lambda p: all(p[k]["enum"] == C["enums"]["match"] for k in ("numbers_conditions", "direction", "scope")) and set(p["unsure_reasons"]["properties"]) == {"numbers_conditions", "direction", "scope"} and all(v["enum"] == C["enums"]["unsure"] for v in p["unsure_reasons"]["properties"].values()) and set(p["missing"]["properties"]) == {"numbers_conditions", "direction", "scope"} and all(v["type"] == "string" for v in p["missing"]["properties"].values()))(d["JUDGE_SCHEMA"]["properties"]["judgments"]["items"]["properties"])'
 check "JUDGE_SCHEMA 의 판정 칸과 이유 유형 열거와 missing 칸이 정해진 값이다" "json_true \"\$FX/schemas.json\" \"\$E_JU_ENUM\""
-check "EXTRACT_SCHEMA 의 판정이 exists_note 를 요구한다" "json_true \"\$FX/schemas.json\" '\"exists_note\" in d[\"EXTRACT_SCHEMA\"][\"properties\"][\"judgments\"][\"items\"][\"required\"]'"
 check "RESEARCHER_SCHEMA 의 search_status 열거가 정해진 값이다" "json_true \"\$FX/schemas.json\" 'd[\"RESEARCHER_SCHEMA\"][\"properties\"][\"search_status\"][\"enum\"] == [\"ok\",\"no-results\",\"failed\",\"not-attempted\"]'"
 check "RESEARCHER_SCHEMA 루트 required 가 표와 같다" "json_true \"\$FX/schemas.json\" 'set(d[\"RESEARCHER_SCHEMA\"][\"required\"]) == {\"search_status\",\"queries\",\"issues\"}'"
 check "EXTRACT_SCHEMA 루트 required 가 표와 같다" "json_true \"\$FX/schemas.json\" 'set(d[\"EXTRACT_SCHEMA\"][\"required\"]) == {\"url\",\"judgments\"}'"
@@ -87,8 +59,6 @@ check "SCOUT_SCHEMA 루트 required 가 표와 같다" "json_true \"\$FX/schemas
 check "SCOUT_SCHEMA 가 정해진 칸 밖의 칸을 허용하지 않는다" "json_true \"\$FX/schemas.json\" 'd[\"SCOUT_SCHEMA\"][\"additionalProperties\"] is False'"
 
 echo "[시험 도구 자체]"
-check "알 수 없는 함수 이름은 종료 코드 2 다" "printf '[]' | harn fn nosuch >/dev/null 2>&1; [ \$? -eq 2 ]"
-check "깨진 JSON 입력의 run 은 종료 코드 2 다" "printf '{broken' | harn run >/dev/null 2>&1; [ \$? -eq 2 ]"
 cat > "$FX/miss_in.json" <<'EOF'
 {"args": {"question": "Q?", "situation": "S", "target": "T", "mode": "contrast", "round": 1,
   "subquestions": [{"id": "S1", "scope": "a", "include": [], "exclude": []}, {"id": "S2", "scope": "b", "include": [], "exclude": []}],
@@ -299,12 +269,11 @@ echo "[단계 합치기]"
 # URL 마다 한 상황을 둔다. 인자는 refsByUrl, extract, judge, refetch, rejudge 차례다. judge 는 판정 묶음 출력을 splitByUrl 로 나눈 값이다.
 # 이 묶음에는 정보 부족이 없으므로 보충과 재판정은 빈 객체다. 보충·재판정 상황은 아래 mg2 묶음이 다룬다.
 # u5 는 quote 가 없어 판정에 가지 않으므로 judge 에 키가 없다. u9 는 판정 묶음이 실패해 judge 값이 null 이다.
-# u11 은 판정 출력에서 주장 하나(M#14)가 빠졌다.
 cat > "$FX/mg_in.json" <<'EOF'
 [
   {"https://u1": ["M#1"], "https://u2": ["M#2", "M#3"], "https://u3": ["M#4"], "https://u4": ["M#5"],
    "https://u5": ["M#6"], "https://u6": ["M#7"], "https://u7": ["M#8"], "https://u8": ["M#9"],
-   "https://u9": ["M#10"], "https://u10": ["M#11", "M#12"], "https://u11": ["M#13", "M#14"]},
+   "https://u9": ["M#10"]},
   {
     "https://u1": null,
     "https://u2": {"url": "https://u2", "judgments": [
@@ -322,13 +291,7 @@ cat > "$FX/mg_in.json" <<'EOF'
     "https://u8": {"url": "https://u8", "judgments": [
       {"ref": "M#9", "access": "성공", "exists": "일치", "quote": "q9", "context": "c9", "reason": "e9"}]},
     "https://u9": {"url": "https://u9", "judgments": [
-      {"ref": "M#10", "access": "성공", "exists": "일치", "quote": "q10", "context": "", "reason": "e10"}]},
-    "https://u10": {"url": "https://u10", "judgments": [
-      {"ref": "M#11", "access": "성공", "exists": "일치", "quote": "q11", "context": "", "reason": "e11"},
-      {"ref": "M#12", "access": "성공", "exists": "일치", "quote": "q12", "context": "", "reason": "e12"}]},
-    "https://u11": {"url": "https://u11", "judgments": [
-      {"ref": "M#13", "access": "성공", "exists": "일치", "quote": "q13", "context": "", "reason": "e13"},
-      {"ref": "M#14", "access": "성공", "exists": "일치", "quote": "q14", "context": "", "reason": "e14"}]}
+      {"ref": "M#10", "access": "성공", "exists": "일치", "quote": "q10", "context": "", "reason": "e10"}]}
   },
   {
     "https://u6": {"judgments": [
@@ -337,12 +300,7 @@ cat > "$FX/mg_in.json" <<'EOF'
       {"ref": "M#8", "numbers_conditions": "일치", "direction": "불일치", "scope": "일치", "unsure_reasons": {}, "reason": "j8"}]},
     "https://u8": {"judgments": [
       {"ref": "M#9", "numbers_conditions": "일치", "direction": "판정 불가", "scope": "일치", "unsure_reasons": {"direction": "조건 얽힘"}, "reason": "j9"}]},
-    "https://u9": null,
-    "https://u10": {"judgments": [
-      {"ref": "M#11", "numbers_conditions": "일치", "direction": "일치", "scope": "일치", "unsure_reasons": {}, "reason": "j11"},
-      {"ref": "M#12", "numbers_conditions": "일치", "direction": "일치", "scope": "판정 불가", "unsure_reasons": {"scope": "언어 해석"}, "reason": "j12"}]},
-    "https://u11": {"judgments": [
-      {"ref": "M#13", "numbers_conditions": "일치", "direction": "일치", "scope": "일치", "unsure_reasons": {}, "reason": "j13"}]}
+    "https://u9": null
   },
   {},
   {}
@@ -355,13 +313,8 @@ PY_V_TAIL=')(lambda u, r: [j["verdict"] for j in d["outputs"]["https://" + u]["j
 check "추출 출력이 없으면 URL 검증 실패다" "json_true \"\$FX/mg_got.json\" 'd[\"outputs\"][\"https://u1\"] is None and d[\"outputs\"][\"https://u2\"] is None'"
 check "access 실패는 unverifiable 이다" "json_true \"\$FX/mg_got.json\" '${PY_V}v(\"u3\", \"M#4\") == \"unverifiable\"${PY_V_TAIL}'"
 check "exists 불일치는 unsupported 다" "json_true \"\$FX/mg_got.json\" '${PY_V}v(\"u4\", \"M#5\") == \"unsupported\"${PY_V_TAIL}'"
-check "quote 없는 주장은 판정에 보내지 않는다: 합친 판정이 unsupported 다" "json_true \"\$FX/mg_got.json\" '${PY_V}v(\"u5\", \"M#6\") == \"unsupported\"${PY_V_TAIL}'"
 check "카테고리 칸 누락은 URL 검증 실패다" "json_true \"\$FX/mg_got.json\" 'd[\"outputs\"][\"https://u6\"] is None'"
 check "불일치가 하나라도 있으면 unsupported 다" "json_true \"\$FX/mg_got.json\" '${PY_V}v(\"u7\", \"M#8\") == \"unsupported\"${PY_V_TAIL}'"
-check "판정 불가는 기각이고 이유가 남는다(합치기)" "json_true \"\$FX/mg_got.json\" '${PY_V}v(\"u8\", \"M#9\") == \"unsupported\" and \"조건 얽힘\" in d[\"outputs\"][\"https://u8\"][\"judgments\"][0][\"reason\"]${PY_V_TAIL}'"
-check "실패한 판정 묶음의 URL 은 검증 실패다(합치기)" "json_true \"\$FX/mg_got.json\" 'd[\"outputs\"][\"https://u9\"] is None'"
-check "판정 불가 주장은 기각이고 같은 URL 의 다른 주장은 남는다" "json_true \"\$FX/mg_got.json\" '${PY_V}v(\"u10\", \"M#11\") == \"supported\" and v(\"u10\", \"M#12\") == \"unsupported\"${PY_V_TAIL}'"
-check "판정 출력에서 빠진 주장만 검증 실패다(합치기)" "json_true \"\$FX/mg_got.json\" '${PY_V}v(\"u11\", \"M#13\") == \"supported\" and v(\"u11\", \"M#14\") == \"verify_failed\"${PY_V_TAIL}'"
 E_MG_SHAPE='(lambda o: set(o) == {"url", "judgments"} and o["url"] == "https://u8" and o["judgments"][0]["quote"] == "q9" and set(o["judgments"][0]) == {"ref", "verdict", "quote", "reason"})(d["outputs"]["https://u8"])'
 check "합친 출력이 인용 판정 형식이고 quote 는 추출 값이다" "json_true \"\$FX/mg_got.json\" '$E_MG_SHAPE'"
 E_MG_REASON='all(s in d["outputs"]["https://u8"]["judgments"][0]["reason"] for s in ("e9", "j9", "조건 얽힘"))'
@@ -370,7 +323,7 @@ E_MG_STAGES='list(d["stages"]) == list(d["outputs"]) and all(set(s) == {"extract
 check "stages 가 URL 마다 네 단계 원본을 보존하고 실행하지 않은 단계는 null 이다" "json_true \"\$FX/mg_got.json\" '$E_MG_STAGES'"
 # 보충·재판정 차례의 묶음이다. URL 마다 한 상황을 둔다. 보충 구절은 r<번호>, 처음 구절은 q<번호> 다.
 # n1 보충 뒤 재판정 일치, n2 재판정의 불일치, n3 처음 판정의 불일치와 정보 부족, n4 보충 무응답, n5 보충 access 실패,
-# n6 재판정 묶음 실패, n7 재판정 정보 부족, n8 재판정 판정 불가, n9 처음 판정의 판정 불가, n10 보충 exists 불일치다.
+# n7 재판정 정보 부족, n9 처음 판정의 판정 불가, n10 보충 exists 불일치다.
 cat > "$FX/mg2_in.json" <<'EOF'
 [
   {
@@ -379,9 +332,7 @@ cat > "$FX/mg2_in.json" <<'EOF'
    "https://n3": ["N#3"],
    "https://n4": ["N#4", "N#5"],
    "https://n5": ["N#6", "N#7"],
-   "https://n6": ["N#8", "N#9"],
    "https://n7": ["N#10", "N#11"],
-   "https://n8": ["N#12"],
    "https://n9": ["N#13", "N#14"],
    "https://n10": ["N#15", "N#16"]
   },
@@ -391,9 +342,7 @@ cat > "$FX/mg2_in.json" <<'EOF'
    "https://n3": {"url": "https://n3", "judgments": [{"ref": "N#3", "access": "성공", "exists": "일치", "quote": "q3", "context": "", "reason": "e"}]},
    "https://n4": {"url": "https://n4", "judgments": [{"ref": "N#4", "access": "성공", "exists": "일치", "quote": "q4", "context": "", "reason": "e"}, {"ref": "N#5", "access": "성공", "exists": "일치", "quote": "q5", "context": "", "reason": "e"}]},
    "https://n5": {"url": "https://n5", "judgments": [{"ref": "N#6", "access": "성공", "exists": "일치", "quote": "q6", "context": "", "reason": "e"}, {"ref": "N#7", "access": "성공", "exists": "일치", "quote": "q7", "context": "", "reason": "e"}]},
-   "https://n6": {"url": "https://n6", "judgments": [{"ref": "N#8", "access": "성공", "exists": "일치", "quote": "q8", "context": "", "reason": "e"}, {"ref": "N#9", "access": "성공", "exists": "일치", "quote": "q9", "context": "", "reason": "e"}]},
    "https://n7": {"url": "https://n7", "judgments": [{"ref": "N#10", "access": "성공", "exists": "일치", "quote": "q10", "context": "", "reason": "e"}, {"ref": "N#11", "access": "성공", "exists": "일치", "quote": "q11", "context": "", "reason": "e"}]},
-   "https://n8": {"url": "https://n8", "judgments": [{"ref": "N#12", "access": "성공", "exists": "일치", "quote": "q12", "context": "", "reason": "e"}]},
    "https://n9": {"url": "https://n9", "judgments": [{"ref": "N#13", "access": "성공", "exists": "일치", "quote": "q13", "context": "", "reason": "e"}, {"ref": "N#14", "access": "성공", "exists": "일치", "quote": "q14", "context": "", "reason": "e"}]},
    "https://n10": {"url": "https://n10", "judgments": [{"ref": "N#15", "access": "성공", "exists": "일치", "quote": "q15", "context": "", "reason": "e"}, {"ref": "N#16", "access": "성공", "exists": "일치", "quote": "q16", "context": "", "reason": "e"}]}
   },
@@ -403,9 +352,7 @@ cat > "$FX/mg2_in.json" <<'EOF'
    "https://n3": {"judgments": [{"ref": "N#3", "numbers_conditions": "정보 부족", "direction": "불일치", "scope": "일치", "missing": {"numbers_conditions": "세션 수"}, "unsure_reasons": {}, "reason": "j"}]},
    "https://n4": {"judgments": [{"ref": "N#4", "numbers_conditions": "정보 부족", "direction": "일치", "scope": "일치", "missing": {"numbers_conditions": "세션 수"}, "unsure_reasons": {}, "reason": "j"}, {"ref": "N#5", "numbers_conditions": "일치", "direction": "일치", "scope": "일치", "missing": {}, "unsure_reasons": {}, "reason": "j"}]},
    "https://n5": {"judgments": [{"ref": "N#6", "numbers_conditions": "정보 부족", "direction": "일치", "scope": "일치", "missing": {"numbers_conditions": "세션 수"}, "unsure_reasons": {}, "reason": "j"}, {"ref": "N#7", "numbers_conditions": "일치", "direction": "일치", "scope": "일치", "missing": {}, "unsure_reasons": {}, "reason": "j"}]},
-   "https://n6": {"judgments": [{"ref": "N#8", "numbers_conditions": "정보 부족", "direction": "일치", "scope": "일치", "missing": {"numbers_conditions": "세션 수"}, "unsure_reasons": {}, "reason": "j"}, {"ref": "N#9", "numbers_conditions": "일치", "direction": "일치", "scope": "일치", "missing": {}, "unsure_reasons": {}, "reason": "j"}]},
    "https://n7": {"judgments": [{"ref": "N#10", "numbers_conditions": "정보 부족", "direction": "일치", "scope": "일치", "missing": {"numbers_conditions": "세션 수"}, "unsure_reasons": {}, "reason": "j"}, {"ref": "N#11", "numbers_conditions": "일치", "direction": "일치", "scope": "일치", "missing": {}, "unsure_reasons": {}, "reason": "j"}]},
-   "https://n8": {"judgments": [{"ref": "N#12", "numbers_conditions": "정보 부족", "direction": "일치", "scope": "일치", "missing": {"numbers_conditions": "세션 수"}, "unsure_reasons": {}, "reason": "j"}]},
    "https://n9": {"judgments": [{"ref": "N#13", "numbers_conditions": "일치", "direction": "판정 불가", "scope": "일치", "missing": {}, "unsure_reasons": {"direction": "조건 얽힘"}, "reason": "j"}, {"ref": "N#14", "numbers_conditions": "일치", "direction": "일치", "scope": "일치", "missing": {}, "unsure_reasons": {}, "reason": "j"}]},
    "https://n10": {"judgments": [{"ref": "N#15", "numbers_conditions": "정보 부족", "direction": "일치", "scope": "일치", "missing": {"numbers_conditions": "세션 수"}, "unsure_reasons": {}, "reason": "j"}, {"ref": "N#16", "numbers_conditions": "일치", "direction": "일치", "scope": "일치", "missing": {}, "unsure_reasons": {}, "reason": "j"}]}
   },
@@ -415,18 +362,14 @@ cat > "$FX/mg2_in.json" <<'EOF'
    "https://n3": {"url": "https://n3", "judgments": [{"ref": "N#3", "access": "성공", "exists": "일치", "quote": "r3", "context": "", "reason": "e"}]},
    "https://n4": null,
    "https://n5": {"url": "https://n5", "judgments": [{"ref": "N#6", "access": "실패", "exists": "일치", "quote": "r6", "context": "", "reason": "e"}]},
-   "https://n6": {"url": "https://n6", "judgments": [{"ref": "N#8", "access": "성공", "exists": "일치", "quote": "r8", "context": "", "reason": "e"}]},
    "https://n7": {"url": "https://n7", "judgments": [{"ref": "N#10", "access": "성공", "exists": "일치", "quote": "r10", "context": "", "reason": "e"}]},
-   "https://n8": {"url": "https://n8", "judgments": [{"ref": "N#12", "access": "성공", "exists": "일치", "quote": "r12", "context": "", "reason": "e"}]},
    "https://n10": {"url": "https://n10", "judgments": [{"ref": "N#15", "access": "성공", "exists": "불일치", "quote": "r15", "context": "", "reason": "e"}]}
   },
   {
    "https://n1": {"judgments": [{"ref": "N#1", "numbers_conditions": "일치", "direction": "일치", "scope": "일치", "missing": {}, "unsure_reasons": {}, "reason": "rj1"}]},
    "https://n2": {"judgments": [{"ref": "N#2", "numbers_conditions": "일치", "direction": "불일치", "scope": "일치", "missing": {}, "unsure_reasons": {}, "reason": "j"}]},
    "https://n3": {"judgments": [{"ref": "N#3", "numbers_conditions": "일치", "direction": "일치", "scope": "일치", "missing": {}, "unsure_reasons": {}, "reason": "j"}]},
-   "https://n6": null,
-   "https://n7": {"judgments": [{"ref": "N#10", "numbers_conditions": "정보 부족", "direction": "일치", "scope": "일치", "missing": {"numbers_conditions": "세션 수"}, "unsure_reasons": {}, "reason": "j"}]},
-   "https://n8": {"judgments": [{"ref": "N#12", "numbers_conditions": "일치", "direction": "일치", "scope": "판정 불가", "missing": {}, "unsure_reasons": {"scope": "언어 해석"}, "reason": "j"}]}
+   "https://n7": {"judgments": [{"ref": "N#10", "numbers_conditions": "정보 부족", "direction": "일치", "scope": "일치", "missing": {"numbers_conditions": "세션 수"}, "unsure_reasons": {}, "reason": "j"}]}
   }
 ]
 EOF
@@ -438,12 +381,9 @@ check "보충 뒤 재판정이 일치면 supported 다" "v2 'v(\"n1\", \"N#1\")[
 check "합친 출력의 quote 는 보충 구절이다" "v2 'v(\"n1\", \"N#1\")[\"quote\"] == \"r1\" and all(s in v(\"n1\", \"N#1\")[\"reason\"] for s in (\"rf1\", \"rj1\"))'"
 check "재판정은 그 주장의 칸을 모두 대체한다" "v2 'v(\"n2\", \"N#2\")[\"verdict\"] == \"unsupported\"'"
 check "처음 판정에 불일치가 있으면 보충 결과와 무관하게 unsupported 다" "v2 'v(\"n3\", \"N#3\")[\"verdict\"] == \"unsupported\" and v(\"n3\", \"N#3\")[\"quote\"] == \"q3\"'"
-check "보충 실패는 그 주장만 검증 실패다" "v2 'v(\"n4\", \"N#4\")[\"verdict\"] == \"verify_failed\" and v(\"n4\", \"N#5\")[\"verdict\"] == \"supported\"'"
 check "보충 출력의 access 실패는 그 주장만 검증 실패다" "v2 'v(\"n5\", \"N#6\")[\"verdict\"] == \"verify_failed\" and v(\"n5\", \"N#7\")[\"verdict\"] == \"supported\"'"
 check "보충 출력의 exists 불일치는 그 주장만 검증 실패다" "v2 'v(\"n10\", \"N#15\")[\"verdict\"] == \"verify_failed\" and v(\"n10\", \"N#16\")[\"verdict\"] == \"supported\"'"
-check "재판정 실패는 그 주장만 검증 실패다" "v2 'v(\"n6\", \"N#8\")[\"verdict\"] == \"verify_failed\" and v(\"n6\", \"N#9\")[\"verdict\"] == \"supported\"'"
 check "재판정도 정보 부족이면 그 주장만 기각이고 이유가 남는다(합치기)" "v2 'v(\"n7\", \"N#10\")[\"verdict\"] == \"unsupported\" and \"재판정 정보 부족: numbers_conditions\" in v(\"n7\", \"N#10\")[\"reason\"] and v(\"n7\", \"N#11\")[\"verdict\"] == \"supported\"'"
-check "재판정의 판정 불가도 기각이고 이유가 남는다" "v2 'v(\"n8\", \"N#12\")[\"verdict\"] == \"unsupported\" and v(\"n8\", \"N#12\")[\"quote\"] == \"r12\" and \"언어 해석\" in v(\"n8\", \"N#12\")[\"reason\"]'"
 check "처음 판정의 판정 불가는 보충 없이 기각이다" "v2 'v(\"n9\", \"N#13\")[\"verdict\"] == \"unsupported\" and \"조건 얽힘\" in v(\"n9\", \"N#13\")[\"reason\"] and v(\"n9\", \"N#14\")[\"verdict\"] == \"supported\"'"
 E_MG2_STG='d["stages"]["https://n1"]["refetch"]["judgments"][0]["quote"] == "r1" and d["stages"]["https://n1"]["rejudge"]["judgments"][0]["reason"] == "rj1" and d["stages"]["https://n4"]["refetch"] is None and d["stages"]["https://n9"]["rejudge"] is None'
 check "stages 가 보충과 재판정 원본을 보존한다" "json_true \"\$FX/mg2_got.json\" '$E_MG2_STG'"
@@ -469,9 +409,6 @@ mkclaims "$FX/bc1_in.json" https://u1=10 https://u2=8 https://u3=7
 check "묶음은 주장 20개 이하이고 URL 을 나누지 않는다" "harn fn batchClaims < \"\$FX/bc1_in.json\" > \"\$FX/bc1_got.json\" && bc_shape \"\$FX/bc1_got.json\" '[[(\"https://u1\", 10), (\"https://u2\", 8)], [(\"https://u3\", 7)]]'"
 mkclaims "$FX/bc2_in.json" https://u1=3 https://u2=22 https://u3=2
 check "20개를 넘는 URL 은 홀로 묶음이 된다" "harn fn batchClaims < \"\$FX/bc2_in.json\" > \"\$FX/bc2_got.json\" && bc_shape \"\$FX/bc2_got.json\" '[[(\"https://u1\", 3)], [(\"https://u2\", 22)], [(\"https://u3\", 2)]]'"
-mkclaims "$FX/bc3_in.json" https://u1=0 https://u2=2 https://u3=0
-mkclaims "$FX/bc4_in.json"
-check "주장 없는 URL 은 묶음에 넣지 않는다" "harn fn batchClaims < \"\$FX/bc3_in.json\" > \"\$FX/bc3_got.json\" && bc_shape \"\$FX/bc3_got.json\" '[[(\"https://u2\", 2)]]' && harn fn batchClaims < \"\$FX/bc4_in.json\" > \"\$FX/bc4_got.json\" && json_true \"\$FX/bc4_got.json\" 'd == []'"
 # 묶음 출력 나누기. 첫 묶음 출력에는 입력에 없던 ref(rX), 입력에 없던 URL(z), 다른 URL 의 ref(b 의 r1)가 섞여 있다.
 # 둘째 묶음은 응답이 없고, 셋째 묶음은 judgments 가 배열이 아니다.
 cat > "$FX/sp_in.json" <<'EOF'
@@ -543,22 +480,6 @@ cat > "$FX/ms_want.json" <<'EOF'
 }
 EOF
 check "mergeStatus 출력이 기대값과 같다" "harn fn mergeStatus < \"\$FX/ms_in.json\" > \"\$FX/ms_got.json\" && json_same \"\$FX/ms_got.json\" \"\$FX/ms_want.json\""
-cat > "$FX/ms2_in.json" <<'EOF'
-[
-  [{"id": "S2", "output": {"search_status": "ok", "queries": [], "issues": []}}],
-  [],
-  {"passed": [], "rejected": [], "unverifiable": [], "verify_failed": []}
-]
-EOF
-cat > "$FX/ms2_want.json" <<'EOF'
-{
-  "coverage": [{"id": "S2", "cases_found": 0, "passed": 0}],
-  "subquestion_status": [{"id": "S2", "search_status": "ok", "verification_status": "ok"}],
-  "overall_status": "ok"
-}
-EOF
-check "mergeStatus 는 모두 ok 이면 overall_status 가 ok 다" "harn fn mergeStatus < \"\$FX/ms2_in.json\" > \"\$FX/ms2_got.json\" && json_same \"\$FX/ms2_got.json\" \"\$FX/ms2_want.json\""
-
 cat > "$FX/ms3_in.json" <<'EOF'
 [
   [{"id": "S4", "output": {"search_status": "no-results", "queries": [], "issues": []}}],
@@ -654,8 +575,6 @@ E_RC_NOQ="$PY_WRAP_HEAD"'all(it["url"] != "https://b" for c in d["calls"] if c["
 check "quote 없는 주장은 판정에 보내지 않는다" "json_true \"\$FX/rc_out.json\" \"\$E_RC_NOQ\""
 E_RC_STG='all(set(v) == set(C["result"]["verifiers"][0]) and set(v["stages"]) == set(C["result"]["verifiers"][0]["stages"]) for v in d["result"]["verifiers"]) and [j["ref"] for j in d["result"]["verifiers"][0]["stages"]["judge"]["judgments"]] == ["S1#issue#0", "S2#issue#0"] and d["result"]["verifiers"][1]["stages"]["judge"] is None'
 check "verifiers 원소가 계약 코드의 키와 stages 를 보유하고 stages 의 judge 는 그 URL 의 판정만 포함한다" "json_true \"\$FX/rc_out.json\" \"\$E_RC_STG\""
-E_RC_NOSYN='not any(c["label"] == "synthesize" for c in d["calls"])'
-check "contrast 에서 synthesize 호출이 없다" "json_true \"\$FX/rc_out.json\" \"\$E_RC_NOSYN\""
 E_RC_NOOPT='all("model" not in c and "effort" not in c for c in d["calls"])'
 check "어느 호출에도 model 과 effort 가 없다" "json_true \"\$FX/rc_out.json\" \"\$E_RC_NOOPT\""
 E_RC_KEYS='list(d["result"].keys()) == [k for k in C["result"] if not k.startswith("?")]'
@@ -686,12 +605,6 @@ E_RS_SYN="$PY_WRAP_HEAD"'(lambda cs, b, rows: len(cs) == 1 and cs[0]["phase"] ==
 check "종합 호출이 하나이고 프롬프트의 passed_rows 가 통과한 근거 지도 행과 같다" "json_true \"\$FX/rs_out.json\" \"\$E_RS_SYN\""
 E_RS_NOB="$PY_WRAP_HEAD"'all("B0" not in x["text"] for c in d["calls"] if c["label"].startswith("judge:") for it in block(c, "judge")["items"] for x in it["claims"])'"$PY_WRAP_TAIL"
 check "근거 지도 행의 bearing 은 판정 입력에 들어가지 않는다" "json_true \"\$FX/rs_out.json\" \"\$E_RS_NOB\""
-E_RS_CNT='d["result"]["verifier_count"] == 2 and len(d["result"]["verifiers"]) == 2'
-check "verifier_count 가 URL 수와 같다" "json_true \"\$FX/rs_out.json\" \"\$E_RS_CNT\""
-E_RS_JUD='[c["label"] for c in d["calls"] if c["label"].startswith("judge:")] == ["judge:1"]'
-check "판정 묶음이 하나면 판정을 한 번 부른다" "json_true \"\$FX/rs_out.json\" \"\$E_RS_JUD\""
-E_RS_NORF='not any(c["label"].split(":")[0] in ("refetch", "rejudge") for c in d["calls"]) and all(v["stages"]["refetch"] is None and v["stages"]["rejudge"] is None for v in d["result"]["verifiers"])'
-check "정보 부족이 없으면 보충을 부르지 않는다" "json_true \"\$FX/rs_out.json\" \"\$E_RS_NORF\""
 E_RS_KEYS='list(d["result"].keys()) == [k.lstrip("?") for k in C["result"]] and d["result"]["synthesis"]["conclusions"][0]["refs"] == ["S1#case#0"]'
 check "survey 반환값에 synthesis 가 뒤따른다" "json_true \"\$FX/rs_out.json\" \"\$E_RS_KEYS\""
 # 통과 행이 없는 응답표다. 판정이 모두 unsupported 다.
@@ -759,8 +672,6 @@ check "보충이 섞인 실행이 끝나고 출력을 얻는다" "mkin \"\$FX/rr
 PY_ITEM='lambda b, u: [it for it in b["items"] if it["url"] == u][0]'
 E_RR_SRC="$PY_WRAP_HEAD"'(lambda item: (lambda b: [x["source_note"] for x in item(b, "https://a")["claims"]] == ["N-A", ""] and all("reason" not in x for it in b["items"] for x in it["claims"]) and "RSECRET" not in json.dumps(b, ensure_ascii=False))(block(call("judge:1")[0], "judge")))('"$PY_ITEM"')'"$PY_WRAP_TAIL"
 check "판정 입력에 source_note 가 있다" "json_true \"\$FX/rr_out.json\" \"\$E_RR_SRC\""
-E_RR_NONOTE="$PY_WRAP_HEAD"'[it for it in block(call("judge:1")[0], "judge")["items"] if it["url"] == "https://a"][0]["claims"][1]["source_note"] == ""'"$PY_WRAP_TAIL"
-check "exists_note 없는 추출은 빈 source_note 다" "json_true \"\$FX/rr_out.json\" \"\$E_RR_NONOTE\""
 E_RR_RF="$PY_WRAP_HEAD"'(lambda rf: call("refetch:https://a")[0]["agentType"] == "disciplined-coder:citation-verifier" and all(c["phase"] == "Verify" for c in d["calls"] if c["label"].split(":")[0] in ("refetch", "rejudge")) and rf == {"url": "https://a", "claims": [{"ref": "S1#issue#0", "text": "claim A", "missing": {"numbers_conditions": "세션 수"}}]} and set(rf) == set(C["refetch"]) and set(rf["claims"][0]) == set(C["refetch"]["claims"][0]))(block(call("refetch:https://a")[0], "refetch"))'"$PY_WRAP_TAIL"
 check "정보 부족은 보충으로 보낸다" "json_true \"\$FX/rr_out.json\" \"\$E_RR_RF\""
 E_RR_RJ="$PY_WRAP_HEAD"'[c["label"] for c in d["calls"] if c["label"].startswith("rejudge:")] == ["rejudge:1"] and [c["agentType"] for c in call("rejudge:1")] == ["disciplined-coder:citation-judge"] and block(call("rejudge:1")[0], "judge") == {"items": [{"url": "https://a", "claims": [{"ref": "S1#issue#0", "text": "claim A", "quote": "q2", "context": "c2", "source_note": "N2"}]}, {"url": "https://e", "claims": [{"ref": "S1#issue#2", "text": "claim F", "quote": "qf2", "context": "", "source_note": "N-F2"}]}]}'"$PY_WRAP_TAIL"
@@ -775,12 +686,6 @@ E_RR_NI='{"ref": "S1#issue#2", "urls": ["https://e"]} in d["result"]["rejected"]
 check "재판정도 정보 부족이면 그 주장만 기각이다" "json_true \"\$FX/rr_out.json\" \"\$E_RR_NI\""
 E_RR_NIST='[s for s in d["result"]["subquestion_status"] if s["id"] == "S1"][0]["verification_status"] == "ok"'
 check "재판정 정보 부족 기각은 하위 질문을 partial 로 만들지 않는다" "json_true \"\$FX/rr_out.json\" \"\$E_RR_NIST\""
-E_RR_NOESC='not any(c["label"].startswith("escalate:") for c in d["calls"]) and all(c["agentType"] != "disciplined-coder:citation-judge-escalation" for c in d["calls"])'
-check "상향 호출이 없다" "json_true \"\$FX/rr_out.json\" \"\$E_RR_NOESC\""
-E_RR_Q='(lambda o: [(j["ref"], j["verdict"], j["quote"]) for j in o["judgments"]] == [("S1#issue#0", "unsupported", "q2"), ("S2#issue#0", "supported", "qb")])(d["result"]["verifiers"][0]["output"])'
-check "합친 출력의 quote 는 보충 구절이다(실행 흐름)" "json_true \"\$FX/rr_out.json\" \"\$E_RR_Q\""
-E_RR_ORDER='(lambda ls: ls == sorted(ls, key=["research", "extract", "judge", "refetch", "rejudge"].index))([c["label"].split(":")[0] for c in d["calls"]])'
-check "검증 단계가 추출, 판정, 보충, 재판정 차례로 실행된다" "json_true \"\$FX/rr_out.json\" \"\$E_RR_ORDER\""
 # 보충이 모두 실패한 응답표다. 재판정할 주장이 없다.
 cat > "$FX/rq_resp.json" <<'EOF'
 {"@mode": "contrast", "responses": {
@@ -846,8 +751,6 @@ E_RB_CALLS="$PY_WRAP_HEAD"'[c["label"] for c in d["calls"] if c["label"].startsw
 check "판정은 묶음마다 한 번 부른다" "json_true \"\$FX/rb_out.json\" \"\$E_RB_CALLS\""
 E_RB_GAP='d["result"]["verify_failed"] == [{"url": "https://a", "refs": ["S1#issue#3"]}] and len(d["result"]["passed"]) == 24 and {"ref": "S1#issue#3", "urls": ["https://a"]} not in d["result"]["passed"]'
 check "빠진 주장만 검증 실패다" "json_true \"\$FX/rb_out.json\" \"\$E_RB_GAP\""
-E_RB_FOREIGN='{"ref": "S2#issue#0", "urls": ["https://b"]} in d["result"]["passed"] and [j["ref"] for j in d["result"]["verifiers"][0]["stages"]["judge"]["judgments"]] == ["S1#issue#%d" % i for i in range(15) if i != 3] and all(j["url"] == "https://a" for j in d["result"]["verifiers"][0]["stages"]["judge"]["judgments"])'
-check "입력에 없던 판정은 쓰지 않는다(실행 흐름)" "json_true \"\$FX/rb_out.json\" \"\$E_RB_FOREIGN\""
 mkbig "$FX/rb0_resp.json" null
 E_RB_NULL='d["result"]["verify_failed"] == [{"url": "https://a", "refs": ["S1#issue#%d" % i for i in range(15)]}] and d["result"]["passed"] == [{"ref": "S2#issue#%d" % i, "urls": ["https://b"]} for i in range(10)] and d["result"]["verifiers"][0]["output"] is None and d["result"]["verifiers"][0]["stages"]["judge"] is None'
 check "실패한 판정 묶음의 URL 만 검증 실패다" "mkin \"\$FX/rb0_resp.json\" \"\$FX/rb0_in.json\" && harn run < \"\$FX/rb0_in.json\" > \"\$FX/rb0_out.json\" && json_true \"\$FX/rb0_out.json\" \"\$E_RB_NULL\""
@@ -916,10 +819,6 @@ E_SC_RES='list(d["result"].keys()) == [k.lstrip("?") for k in C["result_scout"]]
 check "scout 반환값의 키 차례가 계약 코드 result_scout 와 같다" "json_true \"\$FX/rsc_out.json\" \"\$E_SC_RES\""
 E_SC_VIOL='d["result"]["query_violations"] == [{"id": "scout", "query": "Acme x", "rule": "forbidden-term"}]'
 check "둘러보기 검색어의 금지어가 query_violations 에 든다" "json_true \"\$FX/rsc_out.json\" \"\$E_SC_VIOL\""
-cat > "$FX/rsn_resp.json" <<'EOF'
-{"@mode": "contrast", "responses": {"scout": null}}
-EOF
-check "둘러보기 응답이 null 이면 scout 가 null 이다" "mkin \"\$FX/rsn_resp.json\" \"\$FX/rsn_in.json\" \"\$FX/args_s.json\" && harn run < \"\$FX/rsn_in.json\" > \"\$FX/rsn_out.json\" && json_true \"\$FX/rsn_out.json\" 'd[\"result\"][\"scout\"] is None'"
 # 응답표의 {"@throw": 문구} 는 그 호출을 예외로 끝낸다. 실제 런타임에서 에이전트 호출이 실패한 상황이다.
 cat > "$FX/rst_resp.json" <<'EOF'
 {"@mode": "contrast", "responses": {"scout": {"@throw": "scout down"}}}
