@@ -86,6 +86,11 @@ MANAGED_GATE_STALE_TICKS=300
 # 총 대기 상한. 0.1초 틱이므로 600틱은 60초다. 락 나이 상한(10초)보다 넉넉히 커야 정상적인
 # 빼앗기가 이 상한에 먼저 걸리지 않는다.
 MANAGED_LOCK_TOTAL_TICKS=600
+# 문지기는 `mkdir` 이 아니라 덮어쓰기 금지(noclobber) 리다이렉트로 만든 파일이다. 우분투 26.04 의 mkdir(uutils)은
+# 두 프로세스가 동시에 같은 폴더를 만들면 진 쪽에도 성공을 돌려줄 수 있어 둘이 함께 들어간다. bash 의 noclobber 는
+# O_EXCL 로 열어 하나만 성공한다. 락 폴더의 mkdir 은 문지기 안에서만 부르므로 이 경쟁이 없다.
+managed_gate_enter() { ( set -C; : > "$1" ) 2>/dev/null; }  # $1=문지기 경로
+managed_gate_leave() { rm -f "$1" 2>/dev/null || true; }
 managed_block_lock() {  # $1=락 디렉터리 경로 → 성공하면 주인 토큰을 stdout으로, 실패하면 리턴 1
   local lock="$1" gate="$1.gate" born now gwait=0 total=0 tok
   # 토큰은 이 호출만 아는 값이다. 프로세스 번호와 시각과 난수를 붙여 같은 PC에서 겹치지 않게 한다.
@@ -96,12 +101,12 @@ managed_block_lock() {  # $1=락 디렉터리 경로 → 성공하면 주인 토
       echo "[$MANAGED_TAG] ERROR: 락을 잡지 못했다 — $lock (부모 디렉터리에 쓸 수 있는지, 같은 이름의 파일이 있는지 보라). 이 파일은 고치지 않는다." >&2
       return 1
     fi
-    if mkdir "$gate" 2>/dev/null; then
+    if managed_gate_enter "$gate"; then
       gwait=0
       if mkdir "$lock" 2>/dev/null; then
         printf '%s\n' "$(date +%s 2>/dev/null || echo 0)" 2>/dev/null > "$lock/heldsince" || true
         printf '%s\n' "$tok" 2>/dev/null > "$lock/owner" || true
-        rmdir "$gate" 2>/dev/null || true
+        managed_gate_leave "$gate"
         printf '%s\n' "$tok"
         return 0
       fi
@@ -110,10 +115,10 @@ managed_block_lock() {  # $1=락 디렉터리 경로 → 성공하면 주인 토
       if [ -z "$born" ] || [ "$((now - born))" -ge "$MANAGED_LOCK_STALE_SECONDS" ]; then
         echo "[$MANAGED_TAG] WARNING: stale lock at $lock — 오래 잡혀 있어 빼앗는다" >&2
         rm -rf "$lock" 2>/dev/null || true
-        rmdir "$gate" 2>/dev/null || true
+        managed_gate_leave "$gate"
         continue
       fi
-      rmdir "$gate" 2>/dev/null || true
+      managed_gate_leave "$gate"
     else
       gwait=$((gwait+1))
       if [ "$gwait" -gt "$MANAGED_GATE_STALE_TICKS" ]; then
@@ -137,14 +142,14 @@ managed_block_unlock() {  # $1=락 디렉터리 경로, $2=managed_block_lock �
   local lock="${1:-}" tok="${2:-}" cur n=0
   [ -n "$lock" ] || return 0
   [ -n "$tok" ] || return 0
-  until mkdir "$lock.gate" 2>/dev/null; do
+  until managed_gate_enter "$lock.gate"; do
     n=$((n+1))
     [ "$n" -lt 100 ] || return 0
     sleep 0.05
   done
   cur="$(cat "$lock/owner" 2>/dev/null || true)"
   if [ "$cur" = "$tok" ]; then rm -rf "$lock" 2>/dev/null || true; fi
-  rmdir "$lock.gate" 2>/dev/null || true
+  managed_gate_leave "$lock.gate"
   return 0
 }
 

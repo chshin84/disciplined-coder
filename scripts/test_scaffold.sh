@@ -489,6 +489,18 @@ check "낡은 락 빼앗기: 겹쳐 들어가지 않았다"   "awk '\$0==\"IN\" 
 check "낡은 락 빼앗기: 락이 남지 않는다"       "[ ! -e '$LK' ]"
 check "낡은 락 빼앗기: 치운 락도 남지 않는다"  "[ -z \"\$(ls '$LT' | grep -v '^witness\$')\" ]"
 
+# 우분투 26.04 의 mkdir 은 동시에 만들다 진 쪽에도 성공을 돌려줄 수 있다. 그 동작을 흉내 낸 mkdir 로도 하나만 들어가야 한다.
+MT="$(mktemp -d)"; MW="$MT/witness"; MK="$MT/x.lock"; : > "$MW"
+for i in 1 2 3; do
+  ( . "$HERE/scripts/_managed_block.sh"
+    mkdir() { [ ! -e "$1" ] || return 1; sleep 0.2; command mkdir "$1" 2>/dev/null || [ -d "$1" ]; }
+    mtok="$(managed_block_lock "$MK")" || exit 1
+    printf 'IN\n' >> "$MW"; sleep 0.3; printf 'OUT\n' >> "$MW"
+    managed_block_unlock "$MK" "$mtok" ) 2>/dev/null &
+done
+wait
+check "진 쪽에도 성공을 주는 mkdir: 모두 들어가고 겹치지 않는다" "[ \"\$(tr '\n' ' ' < '$MW')\" = 'IN OUT IN OUT IN OUT ' ]"
+
 # --- 락에 주인이 있다: 빼앗긴 옛 주인이 새 주인의 락을 지우지 않는다 ---
 # 전에는 푸는 쪽이 경로만 보고 지웠다. 그래서 낡았다고 락을 빼앗긴 프로세스가 제 일을 마치며
 # unlock을 부르면 그새 새로 들어온 쪽의 락이 사라져 임계 구역에 둘이 함께 들어갔다.
