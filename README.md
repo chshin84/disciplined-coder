@@ -25,10 +25,10 @@ disciplined-coder 는 Claude 가 일할 때 지킬 원칙을 정한 문서(에�
 - Windows 에서는 [Git Bash](https://git-scm.com/downloads)가 필요합니다. 플러그인이 `bash` 로 스크립트를 실행하기 때문입니다.
 - 파이썬이 있어야 업데이트 확인, 자동 업데이트 설정, 금지 표현 알림이 동작합니다. 파이썬이 없으면 자동 업데이트 설정은 세션 시작에 그 사유를 알리고, 업데이트 확인과 금지 표현 알림은 알림 없이 빠집니다.
 
-터미널에서 아래 두 줄을 실행합니다. `--scope user` 는 이 PC 의 모든 프로젝트에 플러그인을 적용한다는 뜻입니다.
+터미널에서 아래 두 줄을 실행합니다. `#release` 는 릴리즈한 버전만 받는다는 뜻이고, `--scope user` 는 이 PC 의 모든 프로젝트에 플러그인을 적용한다는 뜻입니다.
 
 ```text
-claude plugin marketplace add chshin84/disciplined-coder
+claude plugin marketplace add chshin84/disciplined-coder#release
 claude plugin install disciplined-coder@chshin-tools --scope user
 ```
 
@@ -71,7 +71,7 @@ Claude 가 설계 문서나 작업 계획 문서를 새로 쓰면, 답을 마치
 | 선행연구 | 연구 계획을 쓰고 웹을 탐색한 뒤, 원문 구절로 확인한 인용만 모아 결론부터 보고합니다. |
 | 좌우 비교 | 변경 전후나 두 답을 좌우로 나란히 놓은 HTML 페이지를 만들어 엽니다. |
 | 읽기 전용 보호 | 읽기 전용 속성이 붙은 파일을 고치려 하면 거부하고 사유를 알립니다. |
-| 자동 업데이트 | 새 버전이 나오면 세션 시작에 새 버전으로 업데이트하고, Claude Code 를 다시 시작하라고 알립니다. |
+| 자동 업데이트 | 새 버전을 릴리즈했을 때만 세션 시작에 업데이트하고, Claude Code 를 다시 시작하라고 알립니다. |
 
 ## 커맨드와 요청 예시
 
@@ -160,6 +160,6 @@ claude plugin marketplace remove chshin-tools
 
 에이전트원칙 원문은 [`agent-principles.md`](agent-principles.md)이고, 조항마다의 근거는 [`docs/domain-discipline.md`](docs/domain-discipline.md)(행동)와 [`docs/domain-korean.md`](docs/domain-korean.md)(출력)에 있습니다. 기능별 상세 절차는 `skills/` 폴더의 각 스킬 문서에, 자동 실행 스크립트 목록은 `hooks/hooks.json` 에 있고 스크립트마다 하는 일은 각 파일 첫머리 주석에 적혀 있습니다.
 
-이 저장소를 고치는 개발자는 저장소의 [`CLAUDE.md`](CLAUDE.md)를 먼저 읽습니다. 원칙을 바꿀 때의 재현 시험 절차는 [`evals/replay/README.md`](evals/replay/README.md)에 있습니다.
+이 저장소를 고치는 개발자는 저장소의 [`CLAUDE.md`](CLAUDE.md)를 먼저 읽습니다. 변경을 배포하는 절차는 [`CONTRIBUTING.md`](CONTRIBUTING.md)에 있습니다. 원칙을 바꿀 때의 재현 시험 절차는 [`evals/replay/README.md`](evals/replay/README.md)에 있습니다.
 
 chshin84 가 본인과 사내 한국어 사용자를 위해 만들었습니다. 문제나 제안은 [저장소 이슈](https://github.com/chshin84/disciplined-coder/issues)에 올립니다. 공개 라이선스는 없습니다(플러그인 매니페스트의 라이선스 값은 `UNLICENSED`).

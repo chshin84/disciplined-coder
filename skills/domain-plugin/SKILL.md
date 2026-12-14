@@ -14,7 +14,12 @@ Claude Code 플러그인과 마켓플레이스를 만들고 배포할 때 따를
 
 플러그인은 다른 사용자 PC로 배포되므로, 설정값을 잘못 적으면 새 커밋이 반영되지 않거나 스킬이 열리지 않는다.
 
-**version 비우기** — 활성 개발 중에는 plugin.json의 `version`을 비워 커밋 SHA 기반 자동 업데이트를 유지하라. version을 채우면 버전 문자열 비교 방식으로 바뀌어, 값을 올리지 않는 한 새 커밋이 사용자에게 배포되지 않는다([plugins-reference의 Version management](https://code.claude.com/docs/en/plugins-reference#version-management)). `claude plugin validate`가 version 경고를 내더라도 그대로 수용하라(CLI 버전에 따라 나오지 않기도 한다).
+**version 정책** — 언제 사용자 PC를 업데이트할지 먼저 정하고 그에 맞춰 `version`을 다뤄라. 업데이트는 Claude Code를 다시 켜야 적용되므로, 커밋마다 배포하면 사용자가 자주 다시 켜야 한다.
+
+- **릴리즈할 때만 업데이트:** 사용자가 여럿이면 이 방식을 써라. `marketplace.json`의 플러그인 항목에만 `version`을 적고, 사용자의 마켓플레이스 등록이 `release` 브랜치를 받게 하라. 버전만 올린 커밋을 따로 만들고 `release`를 그 커밋으로 옮겨 배포하라. `plugin.json`의 값이 우선하므로 거기에는 적지 마라. 버전을 올리지 않으면 새 커밋이 배포되지 않는다([plugins-reference의 Version management](https://code.claude.com/docs/en/plugins-reference#version-management)).
+- **커밋마다 업데이트:** 혼자 쓰며 자주 고치는 플러그인이면 두 파일 모두 `version`을 비워라. Claude Code가 커밋 번호를 버전으로 쓴다.
+
+업데이트 코드를 직접 만들면 버전이 높을 때만 실행하라. `claude plugin update`는 더 낮은 버전으로도 내린다. `claude plugin validate`가 version 경고를 내더라도 그대로 수용하라(CLI 버전에 따라 나오지 않기도 한다).
 
 **marketplace.json** — `.claude-plugin/marketplace.json` 최상위에 `name`·`description`·`owner`·`plugins[]`를 넣어라. 저장소 루트가 곧 플러그인이면 `source: "./"`로 지정하라. `plugins[].description`은 `plugin.json`의 `description`과 글자 그대로 일치시켜라. 문구를 고칠 때는 `plugin.json`을 먼저 수정한 뒤 마켓플레이스 항목을 따라 고쳐라. 두 값이 같은지는 `scripts/test_docs_drift.sh`로 검사한다.
 

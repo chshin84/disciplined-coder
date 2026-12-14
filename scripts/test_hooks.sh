@@ -521,8 +521,8 @@ ptu "$(J "$SP/nomark.md")" | htext > "$HB/spec_review.txt" || true
 stop "{\"cwd\":\"$G4\",\"session_id\":\"s9\"}" | htext > "$HB/stop_gates.txt" || true
 printf '%s' "$DWW_OUT" | htext > "$HB/doc_word.txt" || true
 . "$HERE/scripts/_test_uc_fixture.sh"
-HU1="$(mktemp -d)"; uc_fixture "$HU1" "$A40" 0 "$B40" > /dev/null; run_uc "$HU1" | htext > "$HB/update_ok.txt" || true
-HU2="$(mktemp -d)"; uc_fixture "$HU2" "$A40" 7 "$B40" > /dev/null; run_uc "$HU2" | htext > "$HB/update_fail.txt" || true
+HU1="$(mktemp -d)"; uc_fixture "$HU1" 0.1.0 0 0.2.0; run_uc "$HU1" | htext > "$HB/update_ok.txt" || true
+HU2="$(mktemp -d)"; uc_fixture "$HU2" 0.1.0 7 0.2.0; run_uc "$HU2" | htext > "$HB/update_fail.txt" || true
 rpre "$(J "$RO/sealed.md")" | htext > "$HB/readonly.txt" || true
 printf '' | bash "$HERE/hooks/reply_reminder_userpromptsubmit.sh" | htext > "$HB/reply_reminder.txt" || true
 # scaffold 의 stdout 은 SessionStart 맥락으로 Claude 에게 간다. 두 번째 실행의 출력(핸드오프·플러그인 알림)을 본다 —

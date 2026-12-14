@@ -236,28 +236,66 @@ check "짝이 없다고 알린다"             "printf '%s' \"\$OUT25\" | grep -
 check "사본을 뜨지 않는다"             "[ \"\$(bak_count '$H25')\" -eq 0 ]"
 check "에이전트원칙 줄은 그대로 쓴다"  "MB_SEC '$UC25' | grep -qxF '@disciplined-coder/agent-principles.md'"
 
-# --- install-current: 설치본이 원격보다 뒤처지면 옮기고 다시 켜라고 알린다 ---
+# --- install-current: 설치본이 릴리즈된 버전보다 뒤처지면 옮기고 다시 켜라고 알린다 ---
 # 갱신 확인은 scaffold 가 아니라 hooks/update_check_sessionstart.sh 가 실행한다. 스텁 픽스처는 공유 파일에 있다.
 . "$HERE/scripts/_test_uc_fixture.sh"
 first_line() { json_run 'import json,sys; print(json.load(sys.stdin)["systemMessage"].splitlines()[0])'; }
 
 # 마켓플레이스 새로고침은 세션 시작 훅보다 늦게 도착해, 훅이 실행되는 시점에는 로컬 사본도 옛 커밋이다.
-# 사본과 무관하게 원격이 앞서 있으면 사본을 먼저 원격에 맞추고 설치본을 옮겨야 한다.
-H30="$(mktemp -d)"; uc_fixture "$H30" "$A40" 0 "$B40" > /dev/null
-OUT30="$(run_uc "$H30")"
-echo "[install-current] 원격이 앞서면 사본과 설치본을 차례로 옮기고 다시 켜라고 요구한다"
+# 원격 release 가 앞서 있으면 사본을 먼저 맞추고 설치본을 옮겨야 한다.
+uc_head() { git -C "$1/$UC_M" rev-parse HEAD; }
+uc_release() { git -C "$1/origin" rev-parse release; }
+uc_stuck() { cat "$1/.claude/disciplined-coder/update.stuck" 2>/dev/null; }
+uc_seen() { mkdir -p "$1/.claude/disciplined-coder"; printf '%s\n' "$2" > "$1/.claude/disciplined-coder/update.seen"; }
+UCR="/x/cache/chshin-tools/disciplined-coder"
+H30="$(mktemp -d)"; uc_fixture "$H30" 0.1.0 0 0.2.0 release
+OUT30="$(run_uc "$H30")"; OUT30b="$(run_uc "$H30")"
+echo "[install-current] release 가 앞서면 사본과 설치본을 차례로 옮기고 다시 켜라고 요구한다"
 check "사본을 먼저 원격에 맞춘다"    "[ \"\$(head -1 '$H30/args.txt')\" = 'plugin marketplace update chshin-tools' ]"
 check "그다음 설치본을 옮긴다"       "[ \"\$(sed -n 2p '$H30/args.txt')\" = 'plugin update disciplined-coder@chshin-tools' ]"
 check "첫 줄에서 다시 켜라고 한다"   "[ \"\$(printf '%s' \"\$OUT30\" | first_line)\" = 'disciplined-coder: 다시 켜야 새 버전이 적용됩니다.' ]"
 check "응답이 JSON 이다"             "printf '%s' \"\$OUT30\" | json_valid_stdin"
+check "버전으로 알린다"              "printf '%s' \"\$OUT30\" | grep -qF '새 버전으로 옮겼다(0.1.0 → 0.2.0)'"
 check "Claude 에게 요구하게 한다"    "printf '%s' \"\$OUT30\" | grep -qF '다시 켜 달라고 요구하라'"
-check "옮긴 커밋을 본 것으로 적는다" "[ \"\$(cat '$H30/.claude/disciplined-coder/update.seen')\" = '$B40' ]"
+check "옮긴 버전을 본 것으로 적는다" "[ \"\$(cat '$H30/.claude/disciplined-coder/update.seen')\" = '0.2.0' ]"
+check "main 에만 있는 커밋은 받지 않고 다음 세션은 조용하다" "[ \"\$(uc_head '$H30')\" = \"\$(uc_release '$H30')\" ] && [ -z \"\$OUT30b\" ]"
 
-H31="$(mktemp -d)"; uc_fixture "$H31" "$A40" 7 "$B40" > /dev/null
+# 버전을 적기 전에 설치한 PC: 설치된 버전은 커밋 번호이고 등록에 ref 가 없다.
+H42="$(mktemp -d)"; uc_fixture "$H42" 0.1.0 0 0.1.0
+sed -i 's/"version": "0.1.0"/"version": "12d50c01f9a7"/' "$H42/.claude/plugins/installed_plugins.json"
+printf '{ "model": "keep", "extraKnownMarketplaces": { "chshin-tools": { "source": { "source": "github", "repo": "chshin84/disciplined-coder" } }, "other": { "source": { "source": "github", "repo": "a/b" } } } }\n' > "$H42/.claude/settings.json"
+OUT42="$(run_uc "$H42")"; OUT42b="$(run_uc "$H42")"
+echo "[install-current] ref 없는 등록은 두 파일 모두 release 로 바꾸고, 다른 설정은 그대로 둔다"
+check "known_marketplaces.json 을 바꾼다" "grep -qF '\"ref\": \"release\"' '$H42/.claude/plugins/known_marketplaces.json'"
+check "settings.json 의 우리 항목만 바꾼다" "[ \"\$(grep -cF '\"ref\": \"release\"' '$H42/.claude/settings.json')\" -eq 1 ] && grep -qF '\"model\": \"keep\"' '$H42/.claude/settings.json'"
+check "사본(.bak)을 남긴다"              "ls '$H42'/.claude/settings.json.*.bak '$H42'/.claude/plugins/known_marketplaces.json.*.bak >/dev/null 2>&1"
+check "커밋 번호로 설치된 PC 를 버전으로 옮긴다" "printf '%s' \"\$OUT42\" | grep -qF '새 버전으로 옮겼다(이전 버전 → 0.1.0)'"
+check "다음 세션은 조용하다"             "[ -z \"\$OUT42b\" ]"
+
+H43="$(mktemp -d)"; uc_fixture "$H43" 0.1.0 0 ""
+run_uc "$H43" > /dev/null
+H44="$(mktemp -d)"; uc_fixture "$H44" 0.1.0 0 0.1.0; sed -i 's#chshin84/#someone/#' "$H44/.claude/plugins/known_marketplaces.json"
+run_uc "$H44" > /dev/null
+H35="$(mktemp -d)"; uc_fixture "$H35" 0.1.0 0 0.2.0 v1
+OUT35="$(run_uc "$H35")"
+echo "[install-current] 원격에 release 가 없거나 포크거나 사용자가 ref 를 적었으면 등록을 고치지 않는다"
+check "release 가 없으면 그대로다" "! grep -qF '\"ref\"' '$H43/.claude/plugins/known_marketplaces.json'"
+check "포크 등록은 그대로다"       "! grep -qF '\"ref\"' '$H44/.claude/plugins/known_marketplaces.json'"
+check "사용자가 적은 ref 는 그대로 두고 조용하다" "grep -qF '\"ref\": \"v1\"' '$H35/.claude/plugins/known_marketplaces.json' && [ -z \"\$OUT35\" ] && [ ! -f '$H35/args.txt' ]"
+
+H45="$(mktemp -d)"; uc_fixture "$H45" 0.1.0 0 0.1.0 release; git -C "$H45/origin" branch -f release main
+OUT45="$(run_uc "$H45")"
+H46="$(mktemp -d)"; uc_fixture "$H46" 0.10.0 0 0.9.0 release
+OUT46="$(run_uc "$H46")"
+echo "[install-current] 버전이 그대로면 설치본을 옮기지 않고, 낮은 버전으로 내리지 않는다"
+check "버전이 같으면 사본만 맞추고 조용하다" "[ \"\$(cat '$H45/args.txt')\" = 'plugin marketplace update chshin-tools' ] && [ -z \"\$OUT45\" ]"
+check "낮은 버전으로 내리지 않는다"        "! grep -qF 'plugin update disciplined-coder' '$H46/args.txt' && [ -z \"\$OUT46\" ]"
+
+H31="$(mktemp -d)"; uc_fixture "$H31" 0.1.0 7 0.2.0 release
 OUT31="$(run_uc "$H31")"
 OUT31b="$(run_uc "$H31")"
 echo "[install-current] 못 옮기면 실패와 명령을 알리고, 그날은 다시 시도하지 않는다"
-check "조용히 넘기지 않는다"         "printf '%s' \"\$OUT31\" | grep -qF '옮기지 못했다(aaaaaaa → bbbbbbb, 종료 코드 7)'"
+check "조용히 넘기지 않는다"         "printf '%s' \"\$OUT31\" | grep -qF '받지 못했다. 종료 코드 7'"
 check "다시 켜라고 하지 않는다"      "! printf '%s' \"\$OUT31\" | grep -qF '다시 켜'"
 check "직접 실행할 명령을 보인다"    "printf '%s' \"\$OUT31\" | grep -qF 'plugin marketplace update chshin-tools && '"
 check "Claude 에게 묻게 한다"        "printf '%s' \"\$OUT31\" | grep -qF '대신 실행할지 물어라'"
@@ -266,53 +304,41 @@ check "다음 세션에도 알린다"         "printf '%s' \"\$OUT31b\" | grep -
 printf '2000-01-01\n' > "$H31/.claude/disciplined-coder/update.stuck"
 run_uc "$H31" > /dev/null
 check "날짜가 바뀌면 다시 시도한다"  "[ \"\$(grep -c 'plugin marketplace update' '$H31/args.txt')\" -eq 2 ]"
-printf '%s\n' "$B40" > "$H31/.claude/disciplined-coder/update.stuck"
-run_uc "$H31" > /dev/null
-check "커밋을 적은 옛 기록이면 다시 시도한다" "[ \"\$(grep -c 'plugin marketplace update' '$H31/args.txt')\" -eq 3 ]"
 
 # 편집기가 사본 폴더를 잡으면 marketplace update 가 폴더 이름을 못 바꿔 "because it is in use" 로
-# 실패한다. 그때는 사본 폴더 안에서 git 으로 원격을 받아 옮긴다. origin 은 로컬 저장소로 흉내 낸다.
-lock_fixture() {  # $1=HOME $2=origin 의 marketplace.json 내용 → origin 의 HEAD 를 출력한다
-  local m="$1/.claude/plugins/marketplaces/chshin-tools" o="$1/origin"
-  uc_fixture "$1" "$A40" 0 "$B40" > /dev/null
-  git init -q "$o"; mkdir -p "$o/.claude-plugin"; printf '%s' "$2" > "$o/.claude-plugin/marketplace.json"
-  git -C "$o" add -A; git -C "$o" -c user.email=t@t -c user.name=t commit -q -m new
-  git -C "$m" remote add origin "$o"
-  uc_stub "$1" 0 'case "$*" in *"marketplace update"*) echo "Could not replace the marketplace directory because it is in use" >&2; exit 1 ;; esac'
-  git -C "$o" rev-parse HEAD
-}
-H38="$(mktemp -d)"; O38="$(lock_fixture "$H38" '{"name":"chshin-tools"}')"
+# 실패한다. 그때는 사본 폴더 안에서 git 으로 원격을 받아 옮긴다.
+IN_USE='case "$*" in *"marketplace update"*) echo "Could not replace the marketplace directory because it is in use" >&2; exit 1 ;; esac'
+H38="$(mktemp -d)"; uc_fixture "$H38" 0.1.0 0 0.2.0 release; uc_stub "$H38" 0 "$IN_USE"
 OUT38="$(run_uc "$H38")"
 echo "[install-current] 사본 폴더가 잡혀 있으면 폴더 안 git 으로 옮긴다"
 # 핵심 계약: 갱신 잠금과 폴더 잠금 대처 — 결함 주입: 잠금 확인을 건너뛰게 got=0 을 got=1 로 바꾼다
-check "사본이 origin 의 커밋으로 옮겨진다" "[ \"\$(git -C '$H38/.claude/plugins/marketplaces/chshin-tools' rev-parse HEAD)\" = '$O38' ]"
+check "사본이 release 의 커밋으로 옮겨진다" "[ \"\$(uc_head '$H38')\" = \"\$(uc_release '$H38')\" ]"
 check "이어서 설치본을 옮긴다"           "grep -qxF 'plugin update disciplined-coder@chshin-tools' '$H38/args.txt'"
 check "다시 켜라고 한다"                 "printf '%s' \"\$OUT38\" | grep -qF '다시 켜야'"
-H39="$(mktemp -d)"; lock_fixture "$H39" '{ broken' > /dev/null
-OLD39="$(git -C "$H39/.claude/plugins/marketplaces/chshin-tools" rev-parse HEAD)"
+H39="$(mktemp -d)"; uc_fixture "$H39" 0.1.0 0 0.2.0 release; uc_stub "$H39" 0 "$IN_USE"
+printf '{ broken' > "$H39/origin/.claude-plugin/marketplace.json"
+git -C "$H39/origin" -c user.email=t@t -c user.name=t commit -qam broken; git -C "$H39/origin" branch -f release main
+OLD39="$(uc_head "$H39")"
 OUT39="$(run_uc "$H39")"
 echo "[install-current] 받은 커밋의 marketplace.json 이 깨졌으면 사본을 옮기지 않는다"
-check "사본이 그대로다"                  "[ \"\$(git -C '$H39/.claude/plugins/marketplaces/chshin-tools' rev-parse HEAD)\" = '$OLD39' ]"
+check "사본이 그대로다"                  "[ \"\$(uc_head '$H39')\" = '$OLD39' ]"
 check "설치본을 옮기지 않는다"           "! grep -qF 'plugin update disciplined-coder' '$H39/args.txt'"
-check "실패를 알린다"                    "printf '%s' \"\$OUT39\" | grep -qF '옮기지 못했다'"
+check "실패를 알린다"                    "printf '%s' \"\$OUT39\" | grep -qF '받지 못했다'"
 
-# 갱신 명령이 0 으로 끝나도 설치 기록의 커밋이 그대로면 옮긴 것이 아니다. 옮겼다고 알리면 다시 켜도
-# 옛 버전이 실려 사용자가 원인을 찾지 못한다.
-H40="$(mktemp -d)"; uc_fixture "$H40" "$A40" 0 "$B40" > /dev/null; : > "$H40/nomove"
+# 명령이 0 으로 끝나도 기록이 그대로면 옮긴 것이 아니다. 옮겼다고 알리면 다시 켜도 옛 버전이 실려
+# 사용자가 원인을 찾지 못한다.
+H40="$(mktemp -d)"; uc_fixture "$H40" 0.1.0 0 0.2.0 release; : > "$H40/nomove"
 OUT40="$(run_uc "$H40")"
-echo "[install-current] 갱신 명령 뒤 설치본이 그대로면 옮겼다고 하지 않는다"
-check "설치본이 그대로면 옮겼다고 알리지 않는다"   "! printf '%s' \"\$OUT40\" | grep -qF '옮겼다(' && ! printf '%s' \"\$OUT40\" | grep -qF '다시 켜야'"
-check "설치본이 그대로면 그날은 다시 시도하지 않는다" "[ \"\$(cat '$H40/.claude/disciplined-coder/update.stuck' 2>/dev/null)\" = \"\$(date +%F)\" ]"
-# 원격을 못 읽어 로컬 사본과 비교할 때, 사본이 설치본보다 옛 커밋이거나 조상 관계를 확인할 수 없으면
-# 뒤처졌다고 할 근거가 없다.
-H41="$(mktemp -d)"; uc_fixture "$H41" "$C40" 0 "" > /dev/null
-OUT41="$(run_uc "$H41")"
-echo "[install-current] 사본이 설치본의 후손인지 모르면 갱신하지 않는다"
-check "조상 관계를 모르면 갱신하지 않는다" "[ ! -f '$H41/args.txt' ] && [ -z \"\$OUT41\" ]"
+H47="$(mktemp -d)"; uc_fixture "$H47" 0.1.0 0 0.2.0 release; : > "$H47/noclone"
+OUT47="$(run_uc "$H47")"
+echo "[install-current] 명령이 성공해도 기록이 그대로면 실패로 알린다"
+check "설치본이 그대로면 옮겼다고 알리지 않는다"   "printf '%s' \"\$OUT40\" | grep -qF '옮기지 못했다(0.1.0 → 0.2.0)' && ! printf '%s' \"\$OUT40\" | grep -qF '다시 켜야'"
+check "설치본이 그대로면 그날은 다시 시도하지 않는다" "[ \"\$(uc_stuck '$H40')\" = \"\$(date +%F)\" ]"
+check "사본이 그대로면 받지 못했다고 알린다"       "printf '%s' \"\$OUT47\" | grep -qF '커밋이 원격과 다르다'"
 
-H32="$(mktemp -d)"; uc_fixture "$H32" "$A40" 0 "$A40" > /dev/null
+H32="$(mktemp -d)"; uc_fixture "$H32" 0.1.0 0 0.1.0 release
 OUT32="$(run_uc "$H32")"
-echo "[install-current] 원격과 같으면 조용하다"
+echo "[install-current] main 에만 새 커밋이 있으면 조용하다"
 check "갱신을 실행하지 않는다"       "[ ! -f '$H32/args.txt' ]"
 check "아무것도 출력하지 않는다"     "[ -z \"\$OUT32\" ]"
 
@@ -322,43 +348,40 @@ OUT33="$(run_uc "$H33")"
 echo "[install-current] 우리 설치 기록이 없으면 건너뛴다"
 check "아무것도 출력하지 않는다"     "[ -z \"\$OUT33\" ]"
 
-H34="$(mktemp -d)"; CUR34="$(uc_fixture "$H34" "dummy" 0 "")"
-sed -i "s/dummy/$CUR34/" "$H34/.claude/plugins/installed_plugins.json"
+H34="$(mktemp -d)"; uc_fixture "$H34" 0.1.0 0 0.2.0 release; : > "$H34/offline"
 OUT34="$(run_uc "$H34")"
-git -C "$H34/.claude/plugins/marketplaces/chshin-tools" -c user.email=t@t -c user.name=t commit -q --allow-empty -m y
+git -C "$H34/$UC_M" fetch -q origin release; git -C "$H34/$UC_M" reset -q --hard FETCH_HEAD
 run_uc "$H34" > /dev/null
-echo "[install-current] 원격을 못 읽으면 사본과 비교한다"
+echo "[install-current] 원격을 못 읽으면 사본의 버전과 비교한다"
 check "사본과 같으면 조용하다"       "[ -z \"\$OUT34\" ]"
-check "사본이 앞서면 옮긴다"         "grep -qF 'plugin update disciplined-coder@chshin-tools' '$H34/args.txt'"
-
-H35="$(mktemp -d)"; CUR35="$(uc_fixture "$H35" "dummy" 0 "$B40" "v1")"
-sed -i "s/dummy/$CUR35/" "$H35/.claude/plugins/installed_plugins.json"
-OUT35="$(run_uc "$H35")"
-echo "[install-current] 배포처가 ref 를 지정했으면 원격 기본 브랜치와 비교하지 않는다"
-check "원격을 읽지 않는다"           "[ ! -f '$H35/curl-args.txt' ]"
-check "사본과 같으면 조용하다"       "[ -z \"\$OUT35\" ]"
+check "사본이 앞서면 설치본만 옮긴다" "[ \"\$(cat '$H34/args.txt')\" = 'plugin update disciplined-coder@chshin-tools' ]"
 
 # 세션 사이에 자동 갱신이 설치본을 옮긴 상황. 이 세션이 새 버전으로 실행되는지는 실행 중인 플러그인
 # 폴더 이름으로 판정한다.
-H36="$(mktemp -d)"; uc_fixture "$H36" "$A40" 0 "$A40" > /dev/null
-OUT36a="$(run_uc "$H36" "/x/cache/chshin-tools/disciplined-coder/aaaaaaaaaaaa")"
-sed -i "s/$A40/$B40/" "$H36/.claude/plugins/installed_plugins.json"; printf '%s' "$B40" > "$H36/remote.txt"
-OUT36="$(run_uc "$H36" "/x/cache/chshin-tools/disciplined-coder/bbbbbbbbbbbb")"
-OUT36c="$(run_uc "$H36" "/x/cache/chshin-tools/disciplined-coder/bbbbbbbbbbbb")"
+H36="$(mktemp -d)"; uc_fixture "$H36" 0.2.0 0 0.2.0 release
+OUT36a="$(run_uc "$H36" "$UCR/0.2.0")"
+uc_seen "$H36" 0.1.0
+OUT36="$(run_uc "$H36" "$UCR/0.2.0")"
+OUT36c="$(run_uc "$H36" "$UCR/0.2.0")"
+uc_seen "$H36" 12d50c01f9a7a21067e6a168da4b85486ad5bf48
+OUT36d="$(run_uc "$H36" "$UCR/0.2.0")"
 echo "[install-current] 세션 사이에 자동 갱신이 옮겼으면 알린다"
 check "처음 본 PC 에서는 조용하다"   "[ -z \"\$OUT36a\" ]"
-check "옮긴 사실을 알린다"           "printf '%s' \"\$OUT36\" | grep -qF '자동 갱신이 설치본을 옮겼다(aaaaaaa → bbbbbbb). 이 세션에 새 버전이 적용되어 있다.'"
+check "옮긴 사실을 알린다"           "printf '%s' \"\$OUT36\" | grep -qF '자동 갱신이 설치본을 옮겼다(0.1.0 → 0.2.0). 이 세션에 새 버전이 적용되어 있다.'"
 check "새 버전으로 실행 중이면 다시 켜라고 하지 않는다" "! printf '%s' \"\$OUT36\" | grep -qF '다시 켜'"
 check "한 번만 알린다"               "[ -z \"\$OUT36c\" ]"
+check "옛 기록이 커밋 번호면 조용하다" "[ -z \"\$OUT36d\" ]"
 
-H37="$(mktemp -d)"; uc_fixture "$H37" "$B40" 0 "$B40" > /dev/null
-mkdir -p "$H37/.claude/disciplined-coder"; printf '%s\n' "$A40" > "$H37/.claude/disciplined-coder/update.seen"
-OUT37="$(run_uc "$H37" "/x/cache/chshin-tools/disciplined-coder/aaaaaaaaaaaa")"
+H37="$(mktemp -d)"; uc_fixture "$H37" 0.2.0 0 0.2.0 release; uc_seen "$H37" 0.1.0
+OUT37="$(run_uc "$H37" "$UCR/0.1.0")"
+uc_seen "$H37" 0.1.0
+OUT37b="$(run_uc "$H37" "/d/projects/disciplined-coder")"
 echo "[install-current] 옛 버전으로 실행 중이면 다시 켜라고 요구한다"
 check "다시 켜라고 한다"             "printf '%s' \"\$OUT37\" | grep -qF 'disciplined-coder: 다시 켜야 새 버전이 적용됩니다.'"
 check "옛 버전으로 실행된다고 적는다" "printf '%s' \"\$OUT37\" | grep -qF '이 세션은 옛 버전으로 실행된다'"
+check "--plugin-dir 세션에는 다시 켜라고 하지 않는다" "! printf '%s' \"\$OUT37b\" | grep -qF '다시 켜'"
 
-HAU1="$(mktemp -d)"; uc_fixture "$HAU1" "$A40" 0 "$B40" > /dev/null
+HAU1="$(mktemp -d)"; uc_fixture "$HAU1" 0.1.0 0 0.2.0
 printf '{ "chshin-tools": { "autoUpdate": false, "source": { "source": "github", "repo": "chshin84/disciplined-coder" } } }\n' > "$HAU1/.claude/plugins/known_marketplaces.json"
 OUTAU1="$(run_uc "$HAU1")"
 echo "[install-current] autoUpdate 를 false 로 두면 확인도 알림도 하지 않는다"
@@ -366,7 +389,7 @@ check "갱신을 실행하지 않는다"   "[ ! -f '$HAU1/args.txt' ]"
 check "원격도 읽지 않는다"       "[ ! -f '$HAU1/curl-args.txt' ]"
 check "아무것도 출력하지 않는다" "[ -z \"\$OUTAU1\" ]"
 
-HAUSET1="$(mktemp -d)"; uc_fixture "$HAUSET1" "$A40" 0 "$B40" > /dev/null
+HAUSET1="$(mktemp -d)"; uc_fixture "$HAUSET1" 0.1.0 0 0.2.0
 printf '{ "extraKnownMarketplaces": { "chshin-tools": { "autoUpdate": false, "source": { "source": "github", "repo": "chshin84/disciplined-coder" } } } }\n' > "$HAUSET1/.claude/settings.json"
 OUTAUSET1="$(run_uc "$HAUSET1")"
 echo "[install-current] settings.json 에서만 autoUpdate 를 false 로 둬도 확인도 알림도 하지 않는다"
@@ -374,7 +397,7 @@ check "갱신을 실행하지 않는다"   "[ ! -f '$HAUSET1/args.txt' ]"
 check "원격도 읽지 않는다"       "[ ! -f '$HAUSET1/curl-args.txt' ]"
 check "아무것도 출력하지 않는다" "[ -z \"\$OUTAUSET1\" ]"
 
-HAU2="$(mktemp -d)"; uc_fixture "$HAU2" "$A40" 0 "$B40" > /dev/null
+HAU2="$(mktemp -d)"; uc_fixture "$HAU2" 0.1.0 0 0.2.0 release
 mkdir -p "$HAU2/.claude/disciplined-coder/update.lock"
 run_uc "$HAU2" > /dev/null
 echo "[install-current] 다른 창이 갱신 중이면 이 창은 갱신하지 않는다"
@@ -387,18 +410,18 @@ run_uc "$HAU2" > /dev/null
 check "다음 실행이 갱신한다"                     "[ -f '$HAU2/args.txt' ]"
 check "끝나면 잠금을 푼다"                       "[ ! -e '$HAU2/.claude/disciplined-coder/update.lock' ]"
 
-HAU4="$(mktemp -d)"; uc_fixture "$HAU4" "$B40" 0 "$C40" > /dev/null
-mkdir -p "$HAU4/.claude/disciplined-coder/update.lock"; printf '%s\n' "$A40" > "$HAU4/.claude/disciplined-coder/update.seen"
-OUTAU4="$(run_uc "$HAU4" "/x/cache/chshin-tools/disciplined-coder/aaaaaaaaaaaa")"
+HAU4="$(mktemp -d)"; uc_fixture "$HAU4" 0.2.0 0 0.3.0 release; uc_seen "$HAU4" 0.1.0
+mkdir -p "$HAU4/.claude/disciplined-coder/update.lock"
+OUTAU4="$(run_uc "$HAU4" "$UCR/0.1.0")"
 echo "[install-current] 잠금 때문에 갱신을 건너뛰어도 자동 갱신 알림은 낸다"
 check "갱신은 실행하지 않는다"   "[ ! -f '$HAU4/args.txt' ]"
-check "자동 갱신 알림을 낸다"    "printf '%s' \"\$OUTAU4\" | grep -qF '자동 갱신이 설치본을 옮겼다(aaaaaaa → bbbbbbb)'"
+check "자동 갱신 알림을 낸다"    "printf '%s' \"\$OUTAU4\" | grep -qF '자동 갱신이 설치본을 옮겼다(0.1.0 → 0.2.0)'"
 
-HAU3="$(mktemp -d)"; uc_fixture "$HAU3" "$A40" 124 "$B40" > /dev/null
+HAU3="$(mktemp -d)"; uc_fixture "$HAU3" 0.1.0 124 0.2.0 release
 OUTAU3="$(run_uc "$HAU3")"
 echo "[install-current] 시간 초과도 그날은 다시 시도하지 않는다"
 check "시간 초과를 알린다"                     "printf '%s' \"\$OUTAU3\" | grep -qF '60초'"
-check "update.stuck 에 오늘 날짜를 남긴다"     "[ \"\$(cat '$HAU3/.claude/disciplined-coder/update.stuck')\" = \"\$(date +%F)\" ]"
+check "update.stuck 에 오늘 날짜를 남긴다"     "[ \"\$(uc_stuck '$HAU3')\" = \"\$(date +%F)\" ]"
 
 # --- crlf-region: CRLF 관리영역 인식 ---
 H6="$(mktemp -d)"; P6="$(mktemp -d)"; mkdir -p "$H6/.claude"

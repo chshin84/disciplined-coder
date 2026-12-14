@@ -648,10 +648,10 @@ check "nested-orchestration 프로토콜: Claude 전용 종류 이름 없음"  "
 check "nested-orchestration 프로토콜: 관리 디렉터리 절대경로 없음" "! grep -qF '~/.claude/disciplined-coder/' '$NO_REF'"
 
 # --- 매니페스트 version 계약 ---
-# Claude 매니페스트는 version을 비워 커밋 SHA 기반 자동 업데이트를 유지한다(domain-plugin).
-# 값을 넣으면 버전 문자열 비교로 전환돼 값을 올리지 않는 한 새 커밋이 배포되지 않는다. 한 번 넣었다
-# 되돌린 이력이 있어 사람 기억에 맡기지 않고 테스트로 고정한다.
+# 버전은 marketplace.json 의 플러그인 항목에만 적는다(CONTRIBUTING.md). plugin.json 에 적으면 그 값이 우선해
+# marketplace.json 의 버전을 올려도 배포되지 않는다. 숫자 세 개가 아니면 갱신 확인 훅이 비교하지 못한다.
 check "Claude 매니페스트에 version 없음"  "! grep -qE '\"version\"[[:space:]]*:' '$HERE/.claude-plugin/plugin.json'"
+check "marketplace.json 의 version 은 숫자 세 개다" "! grep -E '\"version\"[[:space:]]*:' '$HERE/.claude-plugin/marketplace.json' | grep -qvE ': \"[0-9]+\.[0-9]+\.[0-9]+\"'"
 
 echo "[nested-message-format] nested-orchestration 메시지 이름은 프로토콜 파일의 표에서만 정의한다"
 # 메시지 형식과 멈추는 기준은 서브 세션이 읽는 프로토콜 파일에 있고, SKILL.md 는 현재 세션의 절차만 둔다.
