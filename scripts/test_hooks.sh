@@ -399,7 +399,7 @@ check "hooks.json 명령 경로가 모두 실재한다" "[ -z \"\$missing\" ]"
 [ -n "$missing" ] && echo "    없는 파일:$missing"
 
 # 남는 훅 목록은 이 배열 하나다. 개수를 따로 적지 않고 배열과 배선의 연결 목록을 통째로 대조한다.
-KEEP_HOOKS=(scaffold.sh update_check_sessionstart.sh copy_rules_sessionstart.sh spec_gate_sessionstart.sh readonly_pretooluse.sh
+KEEP_HOOKS=(scaffold.sh copy_rules_sessionstart.sh spec_gate_sessionstart.sh readonly_pretooluse.sh
             spec_review_posttooluse.sh doc_word_posttooluse.sh reply_reminder_userpromptsubmit.sh stop_gates.sh)
 WIRED_LIST="$(json_run 'import json,sys; d=json.load(open(sys.argv[1],encoding="utf-8"))["hooks"]; print("\n".join(h["command"].rsplit("/",1)[-1].rstrip("\"") for ev in d.values() for g in ev for h in g["hooks"]))' "$HJ" | tr -d '\r' | sort)"
 KEEP_LIST="$(printf '%s\n' "${KEEP_HOOKS[@]}" | sort)"
@@ -407,7 +407,6 @@ check "hooks.json 연결 수가 남는 훅 목록과 같다" "[ \"\$WIRED_LIST\"
 [ "$WIRED_LIST" = "$KEEP_LIST" ] || { echo "    배선:"; printf '      %s\n' $WIRED_LIST; }
 
 ssm() { json_run 'import json,sys; d=json.load(sys.stdin)["hooks"]["SessionStart"]; print([g.get("matcher","") for g in d for h in g["hooks"] if sys.argv[1] in h["command"]][0])' "$1" < "$HJ"; }
-check "갱신 확인은 startup 에서만 실행한다"   "[ \"\$(ssm update_check_sessionstart.sh)\" = 'startup' ]"
 check "지침 복사 대기는 세션을 기다리게 하지 않는다" "json_run 'import json,sys; d=json.load(open(sys.argv[1],encoding=\"utf-8\"))[\"hooks\"][\"SessionStart\"]; sys.exit(0 if [h.get(\"async\") for g in d for h in g[\"hooks\"] if \"copy_rules\" in h[\"command\"]]==[True] else 1)' '$HJ'"
 check "세션 시작 표시는 startup 에 실행한다"  "ssm spec_gate_sessionstart.sh | grep -qw startup"
 check "스캐폴드는 compact 에 실행하지 않는다" "! ssm scaffold.sh | grep -qw compact"
@@ -513,7 +512,7 @@ check "끄는 환경 변수가 없다" "! grep -rqE 'DISCIPLINED_CODER_[A-Z_]+.*
 check "doc_word 는 거부하지 않는다" \
   "( for o in \"\$DWW_OUT\" \"\$DWPOST_OUT\"; do printf '%s' \"\$o\" | grep -qF additionalContext || exit 1; ! printf '%s' \"\$o\" | grep -qE '\"decision\" *: *\"block\"|permissionDecision' || exit 1; done )"
 # 훅이 Claude 에게 보내는 글은 모델이 낱말을 따라 쓰므로 금지어가 백틱 밖에 없어야 한다.
-# 출력 픽스처는 spec 리뷰 지시, Stop 차단 사유, 금지어 알림, 갱신 알림(성공·실패), 읽기 전용 거부 사유,
+# 출력 픽스처는 spec 리뷰 지시, Stop 차단 사유, 금지어 알림, 읽기 전용 거부 사유,
 # 리마인더다.
 banned_parse "$HERE/korean-banned-words.md" "$T/rbw.pairs" "$T/rbw.toks" "$T/rbw.excl"
 htext() { json_run 'import json,sys; d=json.load(sys.stdin); h=d.get("hookSpecificOutput") or {}; sys.stdout.write("\n".join(str(x) for x in (d.get("reason"), d.get("systemMessage"), h.get("additionalContext"), h.get("permissionDecisionReason")) if x))' 2>/dev/null; }
@@ -521,9 +520,6 @@ HB="$T/hookmsg"; mkdir -p "$HB"
 ptu "$(J "$SP/nomark.md")" | htext > "$HB/spec_review.txt" || true
 stop "{\"cwd\":\"$G4\",\"session_id\":\"s9\"}" | htext > "$HB/stop_gates.txt" || true
 printf '%s' "$DWW_OUT" | htext > "$HB/doc_word.txt" || true
-. "$HERE/scripts/_test_uc_fixture.sh"
-HU1="$(mktemp -d)"; uc_fixture "$HU1" 0.1.0 0 0.2.0; run_uc "$HU1" | htext > "$HB/update_ok.txt" || true
-HU2="$(mktemp -d)"; uc_fixture "$HU2" 0.1.0 7 0.2.0; run_uc "$HU2" | htext > "$HB/update_fail.txt" || true
 rpre "$(J "$RO/sealed.md")" | htext > "$HB/readonly.txt" || true
 printf '' | bash "$HERE/hooks/reply_reminder_userpromptsubmit.sh" | htext > "$HB/reply_reminder.txt" || true
 # scaffold 의 stdout 은 SessionStart 맥락으로 Claude 에게 간다. 두 번째 실행의 출력(핸드오프·플러그인 알림)을 본다 —

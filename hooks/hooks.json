@@ -11,16 +11,6 @@
         ]
       },
       {
-        "matcher": "startup",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "bash \"${CLAUDE_PLUGIN_ROOT}/hooks/update_check_sessionstart.sh\"",
-            "timeout": 150
-          }
-        ]
-      },
-      {
         "matcher": "startup|resume|clear|compact|fork",
         "hooks": [
           {

@@ -236,263 +236,53 @@ check "짝이 없다고 알린다"             "printf '%s' \"\$OUT25\" | grep -
 check "사본을 뜨지 않는다"             "[ \"\$(bak_count '$H25')\" -eq 0 ]"
 check "에이전트원칙 줄은 그대로 쓴다"  "MB_SEC '$UC25' | grep -qxF '@disciplined-coder/agent-principles.md'"
 
-# --- install-current: 설치본이 릴리즈된 버전보다 뒤처지면 옮기고 /reload-plugins 를 안내한다 ---
-# 갱신 확인은 scaffold 가 아니라 hooks/update_check_sessionstart.sh 가 실행한다. 스텁 픽스처는 공유 파일에 있다.
-. "$HERE/scripts/_test_uc_fixture.sh"
-last_line() { json_run 'import json,sys; print(json.load(sys.stdin)["systemMessage"].splitlines()[-1])'; }
-first_line() { json_run 'import json,sys; print(json.load(sys.stdin)["systemMessage"].splitlines()[0])'; }
-
-# 마켓플레이스 새로고침은 세션 시작 훅보다 늦게 도착해, 훅이 실행되는 시점에는 로컬 사본도 옛 커밋이다.
-# 원격 release_AX 가 앞서 있으면 사본을 먼저 맞추고 설치본을 옮겨야 한다.
-uc_head() { git -C "$1/$UC_M" rev-parse HEAD; }
-uc_release() { git -C "$1/origin" rev-parse release_AX; }
-uc_stuck() { cat "$1/.claude/disciplined-coder/update.stuck" 2>/dev/null; }
-uc_seen() { mkdir -p "$1/.claude/disciplined-coder"; printf '%s\n' "$2" > "$1/.claude/disciplined-coder/update.seen"; }
-UCR="/x/cache/chshin-tools/disciplined-coder"
-H30="$(mktemp -d)"; uc_fixture "$H30" 0.1.0 0 0.2.0 release_AX
-OUT30="$(run_uc "$H30")"; OUT30b="$(run_uc "$H30")"
-echo "[install-current] release_AX 가 앞서면 사본과 설치본을 차례로 옮기고 /reload-plugins 를 안내한다"
-check "사본을 먼저 원격에 맞춘다"    "[ \"\$(head -1 '$H30/args.txt')\" = 'plugin marketplace update chshin-tools' ]"
-check "그다음 설치본을 옮긴다"       "[ \"\$(sed -n 2p '$H30/args.txt')\" = 'plugin update disciplined-coder@chshin-tools' ]"
-check "첫 줄에 바뀐 버전을 적는다" "[ \"\$(printf '%s' \"\$OUT30\" | first_line)\" = 'disciplined-coder: 버전이 바뀌었습니다. 0.1.0 → 0.2.0' ]"
-check "응답이 JSON 이다"             "printf '%s' \"\$OUT30\" | json_valid_stdin"
-check "마지막 줄에서 /reload-plugins 를 안내한다" "[ \"\$(printf '%s' \"\$OUT30\" | last_line)\" = '/reload-plugins 를 입력해 주십시오.' ]"
-check "Claude 에게 안내하게 한다" "printf '%s' \"\$OUT30\" | grep -qF '/reload-plugins 를 입력해 달라고 안내하라'"
-check "옮긴 버전을 본 것으로 적는다" "[ \"\$(cat '$H30/.claude/disciplined-coder/update.seen')\" = '0.2.0' ]"
-check "main 에만 있는 커밋은 받지 않고 다음 세션은 조용하다" "[ \"\$(uc_head '$H30')\" = \"\$(uc_release '$H30')\" ] && [ -z \"\$OUT30b\" ]"
-
-# 업데이트를 실행한 세션의 scaffold.sh 는 이전 버전 폴더에서 실행된다. 새 버전 폴더에서 지침을 복사해야 하고,
+# --- copy-rules: 컨트롤 타워가 플러그인을 업데이트하면 새 버전 폴더의 지침을 복사한다 ---
+# 세션 시작의 scaffold.sh 는 이전 버전 폴더에서 실행된다. 새 지침은 hooks/copy_rules_sessionstart.sh 가 복사하고,
 # 이전 버전의 scaffold.sh 가 나중에 실행되어도 새 지침을 되돌리면 안 된다.
-uc_cache() {  # $1=HOME. 이전 버전 0.1.0 과 새 버전 0.2.0 의 플러그인 폴더를 캐시에 만든다.
-  local c="$1/.claude/plugins/cache/chshin-tools/disciplined-coder" v
+cr_fixture() {  # $1=HOME. 0.1.0 이 설치되고 업데이트를 맡는 컨트롤 타워가 있는 PC. 캐시에 0.1.0 과 0.2.0 폴더를 만든다.
+  # 파이썬이 읽는 기록이라 윈도우에서는 /tmp 경로를 드라이브 경로로 바꿔 적는다.
+  local v h="$1"; ! command -v cygpath >/dev/null 2>&1 || h="$(cygpath -m "$1")"
+  CR_CACHE="$h/.claude/plugins/cache/chshin-tools/disciplined-coder"
   for v in 0.1.0 0.2.0; do
-    mkdir -p "$c/$v"; cp -r "$HERE/scripts" "$HERE/hooks" "$HERE/skills" "$HERE/korean-banned-words.md" "$c/$v/"
-    printf '원칙 %s\n' "$v" > "$c/$v/agent-principles.md"
+    mkdir -p "$CR_CACHE/$v"; cp -r "$HERE/scripts" "$HERE/hooks" "$HERE/skills" "$HERE/korean-banned-words.md" "$CR_CACHE/$v/"
+    printf '원칙 %s\n' "$v" > "$CR_CACHE/$v/agent-principles.md"
   done
-  # 실제 기록처럼 installPath 를 적고, 스텁이 버전을 바꿀 때 경로도 함께 바꾼다.
-  UC_CACHE="$c"
-  json_run 'import json,sys,io
-f,p=sys.argv[1:]; d=json.load(io.open(f,encoding="utf-8")); d["plugins"]["disciplined-coder@chshin-tools"][0]["installPath"]=p
-io.open(f,"w",encoding="utf-8").write(json.dumps(d))' "$1/.claude/plugins/installed_plugins.json" "$c/0.1.0"
-  printf 'case "$1 $2" in "plugin update") sed -i "s#disciplined-coder/0.1.0#disciplined-coder/0.2.0#" "%s" ;; esac\n' "$1/.claude/plugins/installed_plugins.json" > "$1/move.sh"
+  mkdir -p "$1/tower/scripts"; : > "$1/tower/scripts/plugin-updates.ps1"
+  printf '{ "version": 2, "plugins": { "disciplined-coder@chshin-tools": [ { "scope": "user", "version": "0.1.0", "installPath": "%s" } ], "kw-control-tower@kiwoom-ax": [ { "scope": "user", "installPath": "%s" } ] } }\n' \
+    "$CR_CACHE/0.1.0" "$h/tower" > "$1/.claude/plugins/installed_plugins.json"
+  cr_tower_on "$1" true
 }
-uc_old_scaffold() { CLAUDE_HOME_DIR="$1/.claude" CLAUDE_PROJECT_DIR="$1" CLAUDE_PLUGIN_ROOT="$UC_CACHE/0.1.0" bash "$UC_CACHE/0.1.0/scripts/scaffold.sh"; }
-uc_rules() { cat "$1/.claude/disciplined-coder/agent-principles.md" 2>/dev/null; }
-H48="$(mktemp -d)"; uc_fixture "$H48" 0.1.0 0 0.2.0 release_AX; uc_cache "$H48"; uc_stub "$H48" 0 ". '$H48/move.sh'"
-uc_old_scaffold "$H48" > /dev/null; R48a="$(uc_rules "$H48")"
-OUT48="$(run_uc "$H48" "$UC_CACHE/0.1.0")"; R48b="$(uc_rules "$H48")"
+cr_tower_on() { printf '{ "enabledPlugins": { "kw-control-tower@kiwoom-ax": %s } }\n' "$2" > "$1/.claude/settings.json"; }
+cr_update() { sed -i 's#disciplined-coder/0.1.0#disciplined-coder/0.2.0#' "$1/.claude/plugins/installed_plugins.json"; }
+cr_rules() { cat "$1/.claude/disciplined-coder/agent-principles.md" 2>/dev/null; }
+cr_old_scaffold() { CLAUDE_HOME_DIR="$1/.claude" CLAUDE_PROJECT_DIR="$1" CLAUDE_PLUGIN_ROOT="$CR_CACHE/0.1.0" bash "$CR_CACHE/0.1.0/scripts/scaffold.sh"; }
+run_copy() { CLAUDE_HOME_DIR="$1/.claude" CLAUDE_PROJECT_DIR="$1" CLAUDE_PLUGIN_ROOT="$CR_CACHE/0.1.0" DISCIPLINED_CODER_WAIT_SECONDS="${2:-0}" bash "$HERE/hooks/copy_rules_sessionstart.sh" < /dev/null; }
+echo "[copy-rules] 컨트롤 타워가 업데이트하면 새 버전 폴더의 지침을 복사한다"
+H48="$(mktemp -d)"; cr_fixture "$H48"
+cr_old_scaffold "$H48" > /dev/null
+check "업데이트 전에는 이전 지침이다"       "[ \"\$(cr_rules '$H48')\" = '원칙 0.1.0' ]"
+run_copy "$H48"
+check "업데이트되지 않았으면 복사하지 않는다" "[ \"\$(cr_rules '$H48')\" = '원칙 0.1.0' ]"
+( sleep 2; cr_update "$H48" ) &
+run_copy "$H48" 20; wait
+check "기다리는 동안 업데이트되면 새 지침을 복사한다" "[ \"\$(cr_rules '$H48')\" = '원칙 0.2.0' ]"
 mkdir "$H48/bin"
 printf '#!/usr/bin/env bash\nprintf "%%s\\n" "$*" >> "%s"\nexec "%s" "$@"\n' "$H48/cp-args.txt" "$(command -v cp)" > "$H48/bin/cp"; chmod +x "$H48/bin/cp"
-PATH="$H48/bin:$PATH" uc_old_scaffold "$H48" > /dev/null; R48c="$(uc_rules "$H48")"
-echo "[install-current] 업데이트한 실행에서 새 버전 폴더의 지침을 복사한다"
-check "업데이트 전에는 이전 지침이다"         "[ \"\$R48a\" = '원칙 0.1.0' ]"
-check "업데이트한 실행이 새 지침을 복사한다"   "[ \"\$R48b\" = '원칙 0.2.0' ]"
-check "복사에 성공하면 따로 알리지 않는다"     "! printf '%s' \"\$OUT48\" | grep -qF '복사하지 못했다'"
-check "이전 버전의 scaffold 가 되돌리지 않는다" "[ \"\$R48c\" = '원칙 0.2.0' ]"
+PATH="$H48/bin:$PATH" cr_old_scaffold "$H48" > /dev/null
+check "이전 버전의 scaffold 가 되돌리지 않는다" "[ \"\$(cr_rules '$H48')\" = '원칙 0.2.0' ]"
 # 잠깐이라도 이전 지침을 쓰면 /clear 로 다시 읽는 세션이 그 파일을 읽을 수 있다.
-check "이전 지침을 잠깐도 쓰지 않는다"         "! grep -qF '/0.1.0/agent-principles.md' '$H48/cp-args.txt' 2>/dev/null"
+check "이전 지침을 잠깐도 쓰지 않는다"       "! grep -qF '/0.1.0/agent-principles.md' '$H48/cp-args.txt' 2>/dev/null"
 # 이전 버전의 scaffold.sh 가 복사하는 동안 업데이트가 끝난 상황. 이전 버전의 복사 명령이 기록을 바꾸게 한다.
-H49="$(mktemp -d)"; uc_fixture "$H49" 0.1.0 0 0.2.0 release_AX; uc_cache "$H49"
-mkdir "$H49/bin"
+H49="$(mktemp -d)"; cr_fixture "$H49"; mkdir "$H49/bin"
 printf '#!/usr/bin/env bash\nsed -i "s#disciplined-coder/0.1.0#disciplined-coder/0.2.0#" "%s"\nexec "%s" "$@"\n' "$H49/.claude/plugins/installed_plugins.json" "$(command -v cp)" > "$H49/bin/cp"; chmod +x "$H49/bin/cp"
-PATH="$H49/bin:$PATH" uc_old_scaffold "$H49" > /dev/null
-check "복사하는 동안 업데이트가 끝나도 새 지침이 남는다" "[ \"\$(uc_rules '$H49')\" = '원칙 0.2.0' ]"
-H50="$(mktemp -d)"; uc_fixture "$H50" 0.1.0 0 0.2.0 release_AX; uc_cache "$H50"; uc_stub "$H50" 0 ". '$H50/move.sh'"; rm "$UC_CACHE/0.2.0/agent-principles.md"
-OUT50="$(run_uc "$H50" "$UC_CACHE/0.1.0")"
-check "복사에 실패해도 갱신 실패로 적지 않고 사유를 알린다" "printf '%s' \"\$OUT50\" | grep -qF '복사하지 못했다' && [ -z \"\$(uc_stuck '$H50')\" ]"
-H51="$(mktemp -d)"; uc_fixture "$H51" 0.1.0 0 0.2.0 release_AX; uc_cache "$H51"; : > "$H51/nomove"
-run_uc "$H51" "$UC_CACHE/0.1.0" > /dev/null
-check "설치 기록이 그대로면 복사하지 않는다" "[ -z \"\$(uc_rules '$H51')\" ]"
-sed -i 's#disciplined-coder/0.1.0#disciplined-coder/0.2.0#' "$H51/.claude/plugins/installed_plugins.json"; run "$H51" "$H51" > /dev/null
-check "--plugin-dir 로 실행한 저장소는 자기 지침을 복사한다" "cmp -s '$HERE/agent-principles.md' '$H51/.claude/disciplined-coder/agent-principles.md'"
-
-# 컨트롤 타워가 업데이트를 맡는 PC. 약속한 파일이 있고 전역 설정에서 활성화되어 있을 때만 물러난다.
-uc_tower() {  # $1=HOME $2=활성화 여부(true/false) $3=약속한 파일을 둘지(비면 두지 않는다)
-  mkdir -p "$1/tower/scripts"; [ -z "${3:-}" ] || : > "$1/tower/scripts/plugin-updates.ps1"
-  json_run 'import json,sys,io
-f,p=sys.argv[1:]; d=json.load(io.open(f,encoding="utf-8")); d["plugins"]["kw-control-tower@kiwoom-ax"]=[{"scope":"user","installPath":p}]
-io.open(f,"w",encoding="utf-8").write(json.dumps(d))' "$1/.claude/plugins/installed_plugins.json" "$1/tower"
-  printf '{ "enabledPlugins": { "kw-control-tower@kiwoom-ax": %s } }\n' "$2" > "$1/.claude/settings.json"
-}
-run_copy() { CLAUDE_HOME_DIR="$1/.claude" CLAUDE_PROJECT_DIR="$1" CLAUDE_PLUGIN_ROOT="$2" DISCIPLINED_CODER_WAIT_SECONDS="${3:-0}" bash "$HERE/hooks/copy_rules_sessionstart.sh" < /dev/null; }
-echo "[install-current] 컨트롤 타워가 업데이트를 맡으면 직접 확인하지 않는다"
-H52="$(mktemp -d)"; uc_fixture "$H52" 0.1.0 0 0.2.0 release_AX; uc_tower "$H52" true 1; uc_seen "$H52" 0.0.9
-OUT52="$(run_uc "$H52")"
-check "원격도 읽지 않고 조용하다"         "[ ! -f '$H52/args.txt' ] && [ ! -f '$H52/curl-args.txt' ] && [ -z \"\$OUT52\" ]"
-check "본 버전은 적어 둔다"               "[ \"\$(cat '$H52/.claude/disciplined-coder/update.seen')\" = '0.1.0' ]"
-uc_tower "$H52" false 1; run_uc "$H52" > /dev/null
-check "컨트롤 타워가 꺼져 있으면 직접 확인한다" "[ -f '$H52/args.txt' ]"
-H53="$(mktemp -d)"; uc_fixture "$H53" 0.1.0 0 0.2.0 release_AX; uc_tower "$H53" true; run_uc "$H53" > /dev/null
-check "약속한 파일이 없으면 직접 확인한다" "[ -f '$H53/args.txt' ]"
-H54="$(mktemp -d)"; uc_fixture "$H54" 0.1.0 0 0.2.0 release_AX; uc_cache "$H54"; uc_tower "$H54" true 1
-run_copy "$H54" "$UC_CACHE/0.1.0"
-check "업데이트되지 않았으면 지침을 복사하지 않는다" "[ -z \"\$(uc_rules '$H54')\" ]"
-( sleep 2; sed -i 's#disciplined-coder/0.1.0#disciplined-coder/0.2.0#' "$H54/.claude/plugins/installed_plugins.json" ) &
-run_copy "$H54" "$UC_CACHE/0.1.0" 20; wait
-check "기다리는 동안 업데이트되면 새 지침을 복사한다" "[ \"\$(uc_rules '$H54')\" = '원칙 0.2.0' ]"
-
-# 버전을 적기 전에 설치한 PC: 설치된 버전은 커밋 번호이고 등록에 ref 가 없다.
-H42="$(mktemp -d)"; uc_fixture "$H42" 0.1.0 0 0.1.0
-sed -i 's/"version": "0.1.0"/"version": "12d50c01f9a7"/' "$H42/.claude/plugins/installed_plugins.json"
-printf '{ "model": "keep", "extraKnownMarketplaces": { "chshin-tools": { "source": { "source": "github", "repo": "chshin84/disciplined-coder" } }, "other": { "source": { "source": "github", "repo": "a/b" } } } }\n' > "$H42/.claude/settings.json"
-OUT42="$(run_uc "$H42")"; OUT42b="$(run_uc "$H42")"
-echo "[install-current] ref 없는 등록은 두 파일 모두 release_AX 로 바꾸고, 다른 설정은 그대로 둔다"
-check "known_marketplaces.json 을 바꾼다" "grep -qF '\"ref\": \"release_AX\"' '$H42/.claude/plugins/known_marketplaces.json'"
-check "settings.json 의 우리 항목만 바꾼다" "[ \"\$(grep -cF '\"ref\": \"release_AX\"' '$H42/.claude/settings.json')\" -eq 1 ] && grep -qF '\"model\": \"keep\"' '$H42/.claude/settings.json'"
-check "사본(.bak)을 남긴다"              "ls '$H42'/.claude/settings.json.*.bak '$H42'/.claude/plugins/known_marketplaces.json.*.bak >/dev/null 2>&1"
-check "커밋 번호로 설치된 PC 를 버전으로 옮긴다" "printf '%s' \"\$OUT42\" | grep -qF 'disciplined-coder: 새 버전으로 업데이트했습니다.'"
-check "다음 세션은 조용하다"             "[ -z \"\$OUT42b\" ]"
-
-H43="$(mktemp -d)"; uc_fixture "$H43" 0.1.0 0 ""
-run_uc "$H43" > /dev/null
-H44="$(mktemp -d)"; uc_fixture "$H44" 0.1.0 0 0.1.0; sed -i 's#chshin84/#someone/#' "$H44/.claude/plugins/known_marketplaces.json"
-run_uc "$H44" > /dev/null
-H35="$(mktemp -d)"; uc_fixture "$H35" 0.1.0 0 0.2.0 v1
-OUT35="$(run_uc "$H35")"
-echo "[install-current] 원격에 release_AX 가 없거나 포크거나 사용자가 ref 를 적었으면 등록을 고치지 않는다"
-check "release_AX 가 없으면 그대로다" "! grep -qF '\"ref\"' '$H43/.claude/plugins/known_marketplaces.json'"
-check "포크 등록은 그대로다"       "! grep -qF '\"ref\"' '$H44/.claude/plugins/known_marketplaces.json'"
-check "사용자가 적은 ref 는 그대로 두고 조용하다" "grep -qF '\"ref\": \"v1\"' '$H35/.claude/plugins/known_marketplaces.json' && [ -z \"\$OUT35\" ] && [ ! -f '$H35/args.txt' ]"
-
-H45="$(mktemp -d)"; uc_fixture "$H45" 0.1.0 0 0.1.0 release_AX; git -C "$H45/origin" branch -f release_AX main
-OUT45="$(run_uc "$H45")"
-H46="$(mktemp -d)"; uc_fixture "$H46" 0.10.0 0 0.9.0 release_AX
-OUT46="$(run_uc "$H46")"
-echo "[install-current] 버전이 그대로면 설치본을 옮기지 않고, 낮은 버전으로 내리지 않는다"
-check "버전이 같으면 사본만 맞추고 조용하다" "[ \"\$(cat '$H45/args.txt')\" = 'plugin marketplace update chshin-tools' ] && [ -z \"\$OUT45\" ]"
-check "낮은 버전으로 내리지 않는다"        "! grep -qF 'plugin update disciplined-coder' '$H46/args.txt' && [ -z \"\$OUT46\" ]"
-
-H31="$(mktemp -d)"; uc_fixture "$H31" 0.1.0 7 0.2.0 release_AX
-OUT31="$(run_uc "$H31")"
-OUT31b="$(run_uc "$H31")"
-echo "[install-current] 못 옮기면 실패와 명령을 알리고, 그날은 다시 시도하지 않는다"
-check "조용히 넘기지 않는다"         "printf '%s' \"\$OUT31\" | grep -qF '받지 못했다. 종료 코드 7'"
-check "/reload-plugins 를 안내하지 않는다" "! printf '%s' \"\$OUT31\" | grep -qF '/reload-plugins'"
-check "직접 실행할 명령을 보인다"    "printf '%s' \"\$OUT31\" | grep -qF 'plugin marketplace update chshin-tools && '"
-check "Claude 에게 묻게 한다"        "printf '%s' \"\$OUT31\" | grep -qF '대신 실행할지 물어라'"
-check "다음 세션에는 갱신을 안 실행한다" "[ \"\$(grep -c 'plugin marketplace update' '$H31/args.txt')\" -eq 1 ]"
-check "다음 세션에도 알린다"         "printf '%s' \"\$OUT31b\" | grep -qF '오늘 이미 갱신에 실패해 다시 시도하지 않았다'"
-printf '2000-01-01\n' > "$H31/.claude/disciplined-coder/update.stuck"
-run_uc "$H31" > /dev/null
-check "날짜가 바뀌면 다시 시도한다"  "[ \"\$(grep -c 'plugin marketplace update' '$H31/args.txt')\" -eq 2 ]"
-
-# 편집기가 사본 폴더를 잡으면 marketplace update 가 폴더 이름을 못 바꿔 "because it is in use" 로
-# 실패한다. 그때는 사본 폴더 안에서 git 으로 원격을 받아 옮긴다.
-IN_USE='case "$*" in *"marketplace update"*) echo "Could not replace the marketplace directory because it is in use" >&2; exit 1 ;; esac'
-H38="$(mktemp -d)"; uc_fixture "$H38" 0.1.0 0 0.2.0 release_AX; uc_stub "$H38" 0 "$IN_USE"
-OUT38="$(run_uc "$H38")"
-echo "[install-current] 사본 폴더가 잡혀 있으면 폴더 안 git 으로 옮긴다"
-# 핵심 계약: 갱신 잠금과 폴더 잠금 대처 — 결함 주입: 잠금 확인을 건너뛰게 got=0 을 got=1 로 바꾼다
-check "사본이 release_AX 의 커밋으로 옮겨진다" "[ \"\$(uc_head '$H38')\" = \"\$(uc_release '$H38')\" ]"
-check "이어서 설치본을 옮긴다"           "grep -qxF 'plugin update disciplined-coder@chshin-tools' '$H38/args.txt'"
-check "/reload-plugins 를 안내한다"                 "printf '%s' \"\$OUT38\" | grep -qF '/reload-plugins'"
-H39="$(mktemp -d)"; uc_fixture "$H39" 0.1.0 0 0.2.0 release_AX; uc_stub "$H39" 0 "$IN_USE"
-printf '{ broken' > "$H39/origin/.claude-plugin/marketplace.json"
-git -C "$H39/origin" -c user.email=t@t -c user.name=t commit -qam broken; git -C "$H39/origin" branch -f release_AX main
-OLD39="$(uc_head "$H39")"
-OUT39="$(run_uc "$H39")"
-echo "[install-current] 받은 커밋의 marketplace.json 이 깨졌으면 사본을 옮기지 않는다"
-check "사본이 그대로다"                  "[ \"\$(uc_head '$H39')\" = '$OLD39' ]"
-check "설치본을 옮기지 않는다"           "! grep -qF 'plugin update disciplined-coder' '$H39/args.txt'"
-check "실패를 알린다"                    "printf '%s' \"\$OUT39\" | grep -qF '받지 못했다'"
-
-# 명령이 0 으로 끝나도 기록이 그대로면 옮긴 것이 아니다. 옮겼다고 알리면 /reload-plugins 뒤에도 옛 버전이 실려
-# 사용자가 원인을 찾지 못한다.
-H40="$(mktemp -d)"; uc_fixture "$H40" 0.1.0 0 0.2.0 release_AX; : > "$H40/nomove"
-OUT40="$(run_uc "$H40")"
-H47="$(mktemp -d)"; uc_fixture "$H47" 0.1.0 0 0.2.0 release_AX; : > "$H47/noclone"
-OUT47="$(run_uc "$H47")"
-echo "[install-current] 명령이 성공해도 기록이 그대로면 실패로 알린다"
-check "설치본이 그대로면 옮겼다고 알리지 않는다"   "printf '%s' \"\$OUT40\" | grep -qF '옮기지 못했다(0.1.0 → 0.2.0)' && ! printf '%s' \"\$OUT40\" | grep -qF '/reload-plugins'"
-check "설치본이 그대로면 그날은 다시 시도하지 않는다" "[ \"\$(uc_stuck '$H40')\" = \"\$(date +%F)\" ]"
-check "사본이 그대로면 받지 못했다고 알린다"       "printf '%s' \"\$OUT47\" | grep -qF '커밋이 원격과 다르다'"
-
-H32="$(mktemp -d)"; uc_fixture "$H32" 0.1.0 0 0.1.0 release_AX
-OUT32="$(run_uc "$H32")"
-echo "[install-current] main 에만 새 커밋이 있으면 조용하다"
-check "갱신을 실행하지 않는다"       "[ ! -f '$H32/args.txt' ]"
-check "아무것도 출력하지 않는다"     "[ -z \"\$OUT32\" ]"
-
-H33="$(mktemp -d)"; mkdir -p "$H33/.claude/plugins"
-printf '{ "version": 2, "plugins": { "superpowers@claude-plugins-official": [ { "scope": "user" } ] } }\n' > "$H33/.claude/plugins/installed_plugins.json"
-OUT33="$(run_uc "$H33")"
-echo "[install-current] 우리 설치 기록이 없으면 건너뛴다"
-check "아무것도 출력하지 않는다"     "[ -z \"\$OUT33\" ]"
-
-H34="$(mktemp -d)"; uc_fixture "$H34" 0.1.0 0 0.2.0 release_AX; : > "$H34/offline"
-OUT34="$(run_uc "$H34")"
-git -C "$H34/$UC_M" fetch -q origin release_AX; git -C "$H34/$UC_M" reset -q --hard FETCH_HEAD
-run_uc "$H34" > /dev/null
-echo "[install-current] 원격을 못 읽으면 사본의 버전과 비교한다"
-check "사본과 같으면 조용하다"       "[ -z \"\$OUT34\" ]"
-check "사본이 앞서면 설치본만 옮긴다" "[ \"\$(cat '$H34/args.txt')\" = 'plugin update disciplined-coder@chshin-tools' ]"
-
-# 세션 사이에 자동 갱신이 설치본을 옮긴 상황. 이 세션이 새 버전으로 실행되는지는 실행 중인 플러그인
-# 폴더 이름으로 판정한다.
-H36="$(mktemp -d)"; uc_fixture "$H36" 0.2.0 0 0.2.0 release_AX
-OUT36a="$(run_uc "$H36" "$UCR/0.2.0")"
-uc_seen "$H36" 0.1.0
-OUT36="$(run_uc "$H36" "$UCR/0.2.0")"
-OUT36c="$(run_uc "$H36" "$UCR/0.2.0")"
-uc_seen "$H36" 12d50c01f9a7a21067e6a168da4b85486ad5bf48
-OUT36d="$(run_uc "$H36" "$UCR/0.2.0")"
-echo "[install-current] 세션 사이에 자동 갱신이 옮겼으면 알린다"
-check "처음 본 PC 에서는 조용하다"   "[ -z \"\$OUT36a\" ]"
-check "옮긴 사실을 알린다"           "printf '%s' \"\$OUT36\" | grep -qF 'disciplined-coder: 버전이 바뀌었습니다. 0.1.0 → 0.2.0'"
-check "새 버전으로 실행 중이면 안내하지 않는다" "! printf '%s' \"\$OUT36\" | grep -qF '/reload-plugins'"
-check "한 번만 알린다"               "[ -z \"\$OUT36c\" ]"
-check "옛 기록이 커밋 번호면 조용하다" "[ -z \"\$OUT36d\" ]"
-
-H37="$(mktemp -d)"; uc_fixture "$H37" 0.2.0 0 0.2.0 release_AX; uc_seen "$H37" 0.1.0
-OUT37="$(run_uc "$H37" "$UCR/0.1.0")"
-uc_seen "$H37" 0.1.0
-OUT37b="$(run_uc "$H37" "/d/projects/disciplined-coder")"
-echo "[install-current] 옛 버전으로 실행 중이면 /reload-plugins 를 안내한다"
-check "/reload-plugins 를 안내한다"             "printf '%s' \"\$OUT37\" | grep -qF '/reload-plugins 를 입력해 주십시오.'"
-check "바뀐 버전을 적는다"           "printf '%s' \"\$OUT37\" | grep -qF '버전이 바뀌었습니다. 0.1.0 → 0.2.0'"
-check "--plugin-dir 세션에는 안내하지 않는다" "! printf '%s' \"\$OUT37b\" | grep -qF '/reload-plugins'"
-
-HAU1="$(mktemp -d)"; uc_fixture "$HAU1" 0.1.0 0 0.2.0
-printf '{ "chshin-tools": { "autoUpdate": false, "source": { "source": "github", "repo": "chshin84/disciplined-coder" } } }\n' > "$HAU1/.claude/plugins/known_marketplaces.json"
-OUTAU1="$(run_uc "$HAU1")"
-echo "[install-current] autoUpdate 를 false 로 두면 확인도 알림도 하지 않는다"
-check "갱신을 실행하지 않는다"   "[ ! -f '$HAU1/args.txt' ]"
-check "원격도 읽지 않는다"       "[ ! -f '$HAU1/curl-args.txt' ]"
-check "아무것도 출력하지 않는다" "[ -z \"\$OUTAU1\" ]"
-
-HAUSET1="$(mktemp -d)"; uc_fixture "$HAUSET1" 0.1.0 0 0.2.0
-printf '{ "extraKnownMarketplaces": { "chshin-tools": { "autoUpdate": false, "source": { "source": "github", "repo": "chshin84/disciplined-coder" } } } }\n' > "$HAUSET1/.claude/settings.json"
-OUTAUSET1="$(run_uc "$HAUSET1")"
-echo "[install-current] settings.json 에서만 autoUpdate 를 false 로 둬도 확인도 알림도 하지 않는다"
-check "갱신을 실행하지 않는다"   "[ ! -f '$HAUSET1/args.txt' ]"
-check "원격도 읽지 않는다"       "[ ! -f '$HAUSET1/curl-args.txt' ]"
-check "아무것도 출력하지 않는다" "[ -z \"\$OUTAUSET1\" ]"
-
-HAU2="$(mktemp -d)"; uc_fixture "$HAU2" 0.1.0 0 0.2.0 release_AX
-mkdir -p "$HAU2/.claude/disciplined-coder/update.lock"
-run_uc "$HAU2" > /dev/null
-echo "[install-current] 다른 창이 갱신 중이면 이 창은 갱신하지 않는다"
-# 핵심 계약: 갱신 잠금과 폴더 잠금 대처 — 결함 주입: 잠금 확인을 건너뛰게 got=0 을 got=1 로 바꾼다
-check "잠금이 있으면 갱신을 실행하지 않는다"     "[ ! -f '$HAU2/args.txt' ]"
-touch -d '2000-01-01' "$HAU2/.claude/disciplined-coder/update.lock"
-run_uc "$HAU2" > /dev/null
-check "10분 지난 잠금은 치우고 그 실행은 물러난다" "[ ! -f '$HAU2/args.txt' ] && [ ! -e '$HAU2/.claude/disciplined-coder/update.lock' ]"
-run_uc "$HAU2" > /dev/null
-check "다음 실행이 갱신한다"                     "[ -f '$HAU2/args.txt' ]"
-check "끝나면 잠금을 푼다"                       "[ ! -e '$HAU2/.claude/disciplined-coder/update.lock' ]"
-
-HAU4="$(mktemp -d)"; uc_fixture "$HAU4" 0.2.0 0 0.3.0 release_AX; uc_seen "$HAU4" 0.1.0
-mkdir -p "$HAU4/.claude/disciplined-coder/update.lock"
-OUTAU4="$(run_uc "$HAU4" "$UCR/0.1.0")"
-echo "[install-current] 잠금 때문에 갱신을 건너뛰어도 자동 갱신 알림은 낸다"
-check "갱신은 실행하지 않는다"   "[ ! -f '$HAU4/args.txt' ]"
-check "자동 갱신 알림을 낸다"    "printf '%s' \"\$OUTAU4\" | grep -qF '버전이 바뀌었습니다. 0.1.0 → 0.2.0'"
-
-HAU3="$(mktemp -d)"; uc_fixture "$HAU3" 0.1.0 124 0.2.0 release_AX
-OUTAU3="$(run_uc "$HAU3")"
-echo "[install-current] 시간 초과도 그날은 다시 시도하지 않는다"
-check "시간 초과를 알린다"                     "printf '%s' \"\$OUTAU3\" | grep -qF '60초'"
-check "update.stuck 에 오늘 날짜를 남긴다"     "[ \"\$(uc_stuck '$HAU3')\" = \"\$(date +%F)\" ]"
+PATH="$H49/bin:$PATH" cr_old_scaffold "$H49" > /dev/null
+check "복사하는 동안 업데이트가 끝나도 새 지침이 남는다" "[ \"\$(cr_rules '$H49')\" = '원칙 0.2.0' ]"
+H50="$(mktemp -d)"; cr_fixture "$H50"; cr_update "$H50"; cr_tower_on "$H50" false; run_copy "$H50"
+check "컨트롤 타워가 꺼져 있으면 기다리지 않고 끝낸다" "[ -z \"\$(cr_rules '$H50')\" ]"
+cr_tower_on "$H50" true; rm "$H50/tower/scripts/plugin-updates.ps1"; run_copy "$H50"
+check "업데이트 기능이 없는 컨트롤 타워면 기다리지 않고 끝낸다" "[ -z \"\$(cr_rules '$H50')\" ]"
+run "$H50" "$H50" > /dev/null
+check "--plugin-dir 로 실행한 저장소는 자기 지침을 복사한다" "cmp -s '$HERE/agent-principles.md' '$H50/.claude/disciplined-coder/agent-principles.md'"
 
 # --- crlf-region: CRLF 관리영역 인식 ---
 H6="$(mktemp -d)"; P6="$(mktemp -d)"; mkdir -p "$H6/.claude"
@@ -572,13 +362,13 @@ K10="$H10/.claude/disciplined-coder"
 printf '내 개인 메모\n'   > "$K10/my_notes.md"             # 정체 모를 사용자 파일(내용 있음) → 보존 + surface
 : > "$K10/orphan_empty.md"                                 # 빈 고아 → 제거
 mkdir -p "$K10/rogue_dir"                                  # 하위 디렉터리 → 중단 없이 surface
-# 갱신 확인 훅(update_check_sessionstart.sh)이 쓰는 기록 — 위생 검사가 지우면 안 된다.
-printf 'x\n' > "$K10/update.seen"; printf 'y\n' > "$K10/update.stuck"
+# 0.1.0 까지 있던 업데이트 확인 훅의 기록 — 알리지 않고 지운다.
+printf 'x\n' > "$K10/update.seen"; printf 'y\n' > "$K10/update.stuck"; mkdir "$K10/update.lock"
 set +e
 ERR10="$(run "$H10" "$P10" 2>/dev/null)"; rc10=$?
 set -e
 echo "[managed-dir-hygiene] managed-dir hygiene (whitelist pruning)"
-check "update.seen·update.stuck 이 남는다" "[ -f '$K10/update.seen' ] && [ -f '$K10/update.stuck' ]"
+check "없앤 업데이트 확인 훅의 기록을 지운다" "! ls '$K10' | grep -q '^update\.' && ! printf '%s' \"\$ERR10\" | grep -qF 'update.'"
 check "unknown user file preserved"     "[ -f '$K10/my_notes.md' ]"
 check "empty orphan removed"            "[ ! -f '$K10/orphan_empty.md' ]"
 check "non-empty orphan surfaced"       "printf '%s' \"\$ERR10\" | grep -qF 'my_notes.md'"

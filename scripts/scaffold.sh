@@ -21,7 +21,7 @@ KDIR="$CLAUDE_HOME/disciplined-coder"
 UC="$CLAUDE_HOME/CLAUDE.md"
 
 # [newer-install] 세션이 열린 뒤 플러그인이 업데이트되면 이 스크립트는 이전 버전 폴더에서 실행된다(/clear, 또는 같은
-#     세션 시작에서 갱신 확인 훅과 함께 실행될 때). 그대로 복사하면 새 지침을 이전 지침으로 되돌리므로 설치된 버전의
+#     세션 시작에서 컨트롤 타워의 업데이트와 함께 실행될 때). 그대로 복사하면 새 지침을 이전 지침으로 되돌리므로 설치된 버전의
 #     스크립트에 넘긴다. 복사하는 동안 업데이트가 끝날 수도 있어 복사 뒤에 한 번 더 확인한다.
 hand_over_to_installed() {
   local new; new="$(newer_installed_root "$CLAUDE_HOME" "$PLUGIN_ROOT")"

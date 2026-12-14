@@ -12,9 +12,8 @@ SCAFFOLD_REFS="skills/managing-docs/SKILL.md=managing-docs/SKILL.md skills/manag
 # 목록 밖을 훑는다. 파일 이름을 다른 곳에 다시 적지 않는다 — 여기만 고친다.
 # plugin-notice.skip 은 함께 쓰는 플러그인 알림을 끄려고 사용자가 이름을 적는 파일이라, 스캐폴드가
 # 만들지도 지우지도 않지만 잔존 경고를 내서도 안 된다.
-# update.seen 과 update.stuck 은 hooks/update_check_sessionstart.sh 가 쓰는 갱신 확인 기록이다.
 # reviews 는 lens-review 가 다른 프로젝트의 전달 문서를 검진한 기록을 두는 폴더다(managing-docs 「기록 파일 이름 규칙」).
-SCAFFOLD_WHITELIST="$SCAFFOLD_FILES managing-docs lens-review reviews backups plugin-notice.skip update.seen update.stuck"
+SCAFFOLD_WHITELIST="$SCAFFOLD_FILES managing-docs lens-review reviews backups plugin-notice.skip"
 # $1=설정 홈. 설치 기록(installed_plugins.json)이 가리키는 우리 플러그인 폴더를 낸다. 호출자가 _json_valid.sh 를 source 한다.
 installed_path() {
   json_run '
@@ -50,7 +49,7 @@ copy_rules_from() {
   return "$rc"
 }
 # $1=설정 홈. 설치되고 전역 설정에서 활성화된 kw-control-tower 폴더에 scripts/plugin-updates.ps1 이 있으면 0 이다.
-# 그 파일이 있는 컨트롤 타워는 이 플러그인의 업데이트와 알림을 맡는다. 파일 이름은 두 저장소의 약속이다.
+# 그 파일이 있는 컨트롤 타워는 이 플러그인의 업데이트와 알림을 맡는다. 이 플러그인은 스스로 업데이트하지 않는다.
 tower_updates_us() {
   local f="$1/plugins/installed_plugins.json"
   [ -f "$f" ] && case "$(<"$f")" in *'"kw-control-tower@'*) ;; *) false ;; esac || return 1
@@ -67,6 +66,9 @@ sys.exit(1)
 }
 scaffold_hygiene() {  # $1=KDIR
   local kdir="$1" f b w keep
+  # 0.1.0 까지 있던 업데이트 확인 훅이 남긴 기록을 지운다.
+  rm -f "$kdir/update.seen" "$kdir/update.stuck" 2>/dev/null || true
+  rmdir "$kdir/update.lock" 2>/dev/null || true
   for f in "$kdir"/*; do
     [ -e "$f" ] || continue
     b="${f##*/}"

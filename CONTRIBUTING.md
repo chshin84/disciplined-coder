@@ -1,6 +1,6 @@
 # 변경을 릴리즈하는 법
 
-`main` 에 병합한 변경은 어느 PC 에도 가지 않습니다. PC 는 `release_AX` 브랜치만 받고, 버전이 올라갔을 때만 업데이트합니다. 이렇게 정한 이유는 [`docs/superpowers/decisions/2026-12-14-version-release.md`](docs/superpowers/decisions/2026-12-14-version-release.md)에 있습니다.
+`main` 에 병합한 변경은 어느 PC 에도 가지 않습니다. 사내 플러그인 kw-control-tower 가 각 PC 에서 `release_AX` 브랜치만 받고, 버전이 올라갔을 때만 업데이트합니다. 이렇게 정한 이유는 [`docs/superpowers/decisions/2026-12-14-version-release.md`](docs/superpowers/decisions/2026-12-14-version-release.md)에 있습니다.
 
 ## 평소 작업
 

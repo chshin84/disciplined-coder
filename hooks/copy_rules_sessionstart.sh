@@ -2,7 +2,7 @@
 # SessionStart(비동기): kw-control-tower 가 이 플러그인을 업데이트하면 새 버전 폴더의 지침을 바로 복사한다.
 # 컨트롤 타워는 업데이트한 뒤 다른 플러그인의 스크립트를 실행하지 않고, 이 세션의 scaffold.sh 는 업데이트보다 먼저
 # 끝난다. 그래서 설치 기록이 다른 버전 폴더로 바뀔 때까지 3초마다 확인한다. 컨트롤 타워 훅의 제한 시간이 90초라
-# 95초까지만 기다린다. 컨트롤 타워가 맡지 않는 PC 에서는 바로 끝나고, 복사는 scripts/_ensure_current.sh 가 한다.
+# 95초까지만 기다린다. 업데이트를 맡는 컨트롤 타워가 없는 PC 에서는 바로 끝난다.
 # 컨트롤 타워가 업데이트를 확인하는 시점마다 실행한다(startup, resume, clear, compact, fork).
 set -uo pipefail
 DIR="${BASH_SOURCE[0]%/*}"; [ "$DIR" != "${BASH_SOURCE[0]}" ] || DIR=.

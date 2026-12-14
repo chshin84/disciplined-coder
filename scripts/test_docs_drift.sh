@@ -649,7 +649,7 @@ check "nested-orchestration 프로토콜: 관리 디렉터리 절대경로 없�
 
 # --- 매니페스트 version 계약 ---
 # 버전은 marketplace.json 의 플러그인 항목에만 적는다(CONTRIBUTING.md). plugin.json 에 적으면 그 값이 우선해
-# marketplace.json 의 버전을 올려도 배포되지 않는다. 숫자 세 개가 아니면 갱신 확인 훅이 비교하지 못한다.
+# marketplace.json 의 버전을 올려도 배포되지 않는다. 숫자 세 개가 아니면 컨트롤 타워가 버전을 비교하지 못한다.
 check "Claude 매니페스트에 version 없음"  "! grep -qE '\"version\"[[:space:]]*:' '$HERE/.claude-plugin/plugin.json'"
 check "marketplace.json 의 version 은 숫자 세 개다" "! grep -E '\"version\"[[:space:]]*:' '$HERE/.claude-plugin/marketplace.json' | grep -qvE ': \"[0-9]+\.[0-9]+\.[0-9]+\"'"
 
