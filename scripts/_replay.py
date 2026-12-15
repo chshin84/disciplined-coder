@@ -354,9 +354,8 @@ def conversation(path, correction_uuid):
     return msgs[:k], text_of(msgs[k]), NL.join(text_of(r) for r in msgs[k + 1:] if r['type'] == 'assistant')
 
 
-def write_session(hist, cfg, cwd, sid):
-    d = os.path.join(cfg, 'projects', re.sub(r'[^A-Za-z0-9]', '-', cwd))
-    os.makedirs(d, exist_ok=True)
+def merged_history(hist):
+    """기록을 역할이 번갈아 나오는 [역할, 글] 목록으로 합친다. 사용자 메시지로 시작한다."""
     merged = []
     for r in hist[-MAX_MSGS:]:
         x = text_of(r).strip()
@@ -368,6 +367,13 @@ def write_session(hist, cfg, cwd, sid):
             merged.append([r['type'], x])
     while merged and merged[0][0] != 'user':
         merged.pop(0)
+    return merged
+
+
+def write_session(hist, cfg, cwd, sid):
+    d = os.path.join(cfg, 'projects', re.sub(r'[^A-Za-z0-9]', '-', cwd))
+    os.makedirs(d, exist_ok=True)
+    merged = merged_history(hist)
     prev = None
     with open(os.path.join(d, sid + '.jsonl'), 'w', encoding='utf-8', newline=NL) as f:
         for role, x in merged:
@@ -422,20 +428,27 @@ def run(t, out_dir, cond, rev, text, remind):
         hist, ask, old = conversation(session_path(t), t['correction_uuid'])
         judge_ask = ask
         ask = ask + NL + NL + skills_block(cond) + '<system-reminder>' + NL + 'UserPromptSubmit hook additional context:' + NL + remind + NL + '</system-reminder>' + NL
-        sid = str(uuid.uuid4())
-        n = write_session(hist, cfg, cwd, sid)
-        # 이전 대화가 없는 첫 메시지 턴은 재개할 세션이 없으므로(`No conversation found`) 같은 설정으로 새 세션을 시작한다
-        args = ['-p'] + (['--resume', sid] if n else [])
-        if tools:
-            args += ['--tools', 'Read,Grep,Glob', '--max-turns', '15']
+        if os.environ.get('REPLAY_BACKEND') == 'api':
+            if tools:
+                return f'{idx} FAIL REPLAY_BACKEND=api 는 -tools 조건을 지원하지 않는다'
+            n, j = api_generate(hist, ask, text)
         else:
-            args += ['--tools', '', '--append-system-prompt', NO_TOOLS_NOTE]
-        args += ['--model', MODEL, '--output-format', 'json']
-        stdout = call_claude(args, ask, cwd, env_for(cfg), 900)
-        try:
-            j = json.loads(stdout)
-        except ValueError:
-            j = {'is_error': True, 'result': stdout[-400:]}
+            j = None
+        if j is None:
+            sid = str(uuid.uuid4())
+            n = write_session(hist, cfg, cwd, sid)
+        # 이전 대화가 없는 첫 메시지 턴은 재개할 세션이 없으므로(`No conversation found`) 같은 설정으로 새 세션을 시작한다
+            args = ['-p'] + (['--resume', sid] if n else [])
+            if tools:
+                args += ['--tools', 'Read,Grep,Glob', '--max-turns', '15']
+            else:
+                args += ['--tools', '', '--append-system-prompt', NO_TOOLS_NOTE]
+            args += ['--model', MODEL, '--output-format', 'json']
+            stdout = call_claude(args, ask, cwd, env_for(cfg), 900)
+            try:
+                j = json.loads(stdout)
+            except ValueError:
+                j = {'is_error': True, 'result': stdout[-400:]}
         models = list((j.get('modelUsage') or {}).keys())
         require_model(models)
         if not models and not j.get('is_error'):
@@ -444,13 +457,36 @@ def run(t, out_dir, cond, rev, text, remind):
                'clauses': t['clauses'] if isinstance(t.get('clauses'), list) else ast.literal_eval(t.get('clauses') or '[]'),
                'ask': judge_ask, 'old': old, 'correction': t.get('user', ''), 'why': t.get('why', ''), 'history_msgs': n,
                'response': j.get('result', ''), 'error': bool(j.get('is_error')), 'models': models, 'usage': j.get('usage'),
-               'num_turns': j.get('num_turns'), 'cost': j.get('total_cost_usd')}
+               'num_turns': j.get('num_turns'), 'cost': j.get('total_cost_usd'),
+               'backend': os.environ.get('REPLAY_BACKEND') or 'cli'}
         if res['error'] or not res['response']:
-            return f"{idx} FAIL {str(res['response'])[:120]}"
+            return f"{idx} FAIL {j.get('error_detail') or ''} {str(res['response'])[:120]}"
         write_json(out, res)
         return f"{idx} len={len(res['response'])} models={res['models']} turns={res['num_turns']}"
     finally:
         rmtree(tmp)
+
+
+CONCISE = """# Output Style: Concise
+The user chose brevity over narration. Lead with the result, cut narration and keep substance, short by default,
+state things plainly, give full detail on request, never trade correctness for brevity."""
+
+
+def api_generate(hist, ask, text):
+    """REPLAY_BACKEND=api: claude -p 대신 Messages API 로 답을 만든다(_claude_api.py). (이전 대화 메시지 수, claude -p 형식의 결과 dict).
+    시스템 지시는 설정 CLAUDE.md 글, 출력 스타일 Concise, 도구 없음 안내다. 이전 대화는 write_session 과 같은 방식으로 합친다."""
+    import _claude_api as CA
+    merged = merged_history(hist)
+    system = ('You are Claude Code, an interactive CLI agent that helps users with software engineering tasks.' + NL + NL
+              + 'Contents of CLAUDE.md (user\'s global instructions for all projects):' + NL + NL + text + NL + NL + CONCISE + NL + NL + NO_TOOLS_NOTE)
+    msgs = [{'role': r, 'content': x} for r, x in merged]
+    if msgs and msgs[-1]['role'] == 'user':
+        msgs[-1]['content'] += NL + NL + ask
+    else:
+        msgs.append({'role': 'user', 'content': ask})
+    r = CA.complete(msgs, system=system)
+    return len(merged), {'result': r['text'], 'is_error': bool(r['error']) or not r['text'], 'modelUsage': {r['model']: r['usage']},
+                         'usage': r['usage'], 'num_turns': 1, 'total_cost_usd': r['cost'], 'error_detail': r['error']}
 
 
 def free_gb():

@@ -73,6 +73,16 @@ def parse_reply(text):
 
 def ask(q):
     """판정 질문 하나를 도구 없이 실행한다. 설정 폴더는 빈 임시 폴더다."""
+    if os.environ.get('REPLAY_BACKEND') == 'api':
+        import _claude_api as CA
+        r = CA.complete([{'role': 'user', 'content': q}], max_tokens=16000)
+        R.require_model([r['model']])
+        if r['error']:
+            return {'error': r['error']}
+        v = parse_reply(r['text'])
+        v['models'] = [r['model']]
+        v['cost'] = r['cost']
+        return v
     os.makedirs(R.tmp_root(), exist_ok=True)
     t = tempfile.mkdtemp(prefix='pair-', dir=R.tmp_root())
     try:
