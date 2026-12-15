@@ -1,0 +1,149 @@
+{
+ "lens": "lens-adversarial",
+ "read": [
+  "D:/projects/disciplined-coder/docs/superpowers/plans/2026-12-15-ask-less-report-clear.md",
+  "D:/projects/disciplined-coder/docs/superpowers/specs/2026-12-15-ask-less-report-clear-design.md",
+  "D:/projects/disciplined-coder/docs/superpowers/reviews/2026-12-15-ask-less-report-clear-review-2.md",
+  "D:/projects/disciplined-coder/CLAUDE.md (세션 컨텍스트로 받은 본문)",
+  "D:/projects/disciplined-coder/scripts/test_docs_drift.sh (640-669행)",
+  "D:/projects/disciplined-coder/scripts/lens_contract.json",
+  "D:/projects/disciplined-coder/scripts/test_lens_contract.sh",
+  "D:/projects/disciplined-coder/hooks/reply_reminder_userpromptsubmit.sh",
+  "D:/projects/disciplined-coder/skills/domain-pruning/SKILL.md (「분류」)"
+ ],
+ "issues": [
+  {
+   "where": "Task 1 Interfaces",
+   "type": "contradiction",
+   "claim": "목록 이름을 '일곱 개'라고 적고 실제로는 여덟 개를 나열한다. Task 3 가 이 수를 기준으로 복사·대조하면 한 개가 빠지거나 수 불일치로 멈춘다.",
+   "file": "D:/projects/disciplined-coder/docs/superpowers/plans/2026-12-15-ask-less-report-clear.md",
+   "evidence": "Produces: `ROLES` 의 묻는 목록 이름 일곱 개. Task 3 이 스킬에서 같은 이름을 쓴다: `REVERSIBLE` 의 행동, 배포, 운영 DB·운영 서버 쓰기, 세션 밖에 남는 장치, 남에게 전달할 문서의 핵심 메시지, 산출물 정의 변경, 목표끼리의 상충, 10달러 이상의 실행.",
+   "counterpart_file": "D:/projects/disciplined-coder/docs/superpowers/specs/2026-12-15-ask-less-report-clear-design.md",
+   "counterpart": "| 10달러 이상의 실행 | 사용자가 이 대화에서 예산 상한을 정했으면 그 안에서는 묻지 않고 상한에 닿으면 멈춘다.",
+   "principle": "spec 설계 1절 표(행 여덟 개)",
+   "consequence": "plan 안에서 목록 크기가 두 값으로 적혀 있다."
+  },
+  {
+   "where": "Task 1 Step 4·Step 5, Review Focus 첫 항목",
+   "type": "failure-mode",
+   "claim": "현행 리마인더가 이미 상한인 217자다. 셋째 줄의 조건 다섯 개(구분자 포함 약 81자)를 이름 여덟 개(약 104자)로 바꾸고 '그 밖은 무엇을 진행하는지 알리고 진행하라'까지 넣으면 20자 넘게 늘어날 가능성이 높아 Step 5 의 217자 검사가 실패한다. plan 은 원칙 예산을 넘을 때 줄이는 순서만 정했고, 리마인더가 넘을 때 첫째·둘째 줄 중 무엇을 줄일지는 정하지 않았다. 실행 세션이 이 지점에서 멈추거나 임의로 줄을 자른다. 완화: Step 4 에 리마인더 초과 시 줄일 대상과 순서를 한 줄로 적는다.",
+   "file": "D:/projects/disciplined-coder/docs/superpowers/plans/2026-12-15-ask-less-report-clear.md",
+   "evidence": "원칙 문구가 예산을 넘는 상황: 배분 순서대로 자르고 뺀 항목을 보고에 적는다(Task 1 Step 5 의 측정으로 고정).",
+   "counterpart_file": "D:/projects/disciplined-coder/hooks/reply_reminder_userpromptsubmit.sh",
+   "counterpart": "# 개선 58·악화 20). 그 측정은 11-17 수정 전 184자 문구로 실행했고, 지금 217자 문구는 측정하지 않았다.",
+   "principle": "spec 「제약」 리마인더 세 줄·217자, 「실패 조건」",
+   "consequence": "리마인더 초과에 대응하는 처리 경로가 plan 에 없다."
+  },
+  {
+   "where": "Task 1 Step 3 (VOCAB-PREF)·Step 4",
+   "type": "drift",
+   "claim": "VOCAB-PREF 는 '사용자가 이 대화에서 쓴 적 없는 이름(서브에이전트·검토 결과·인계 문서에서 온 것 포함)'으로 넓히는데, 리마인더 둘째 줄은 옛 범위 '네가 지은 약칭'을 그대로 둔다. 같은 지시가 원칙과 리마인더에서 범위가 다르게 실리고, 매 턴 메시지 옆에 놓이는 쪽은 좁은 옛 문구다.",
+   "file": "D:/projects/disciplined-coder/docs/superpowers/plans/2026-12-15-ask-less-report-clear.md",
+   "evidence": "- [ ] **Step 4: 리마인더 셋째 줄을 목록 이름과 \"그 밖은 무엇을 진행하는지 알리고 진행하라\"로 바꾸고 머리 주석의 날짜·근거를 갱신한다**",
+   "counterpart_file": "D:/projects/disciplined-coder/hooks/reply_reminder_userpromptsubmit.sh",
+   "counterpart": "# 2026-11-17 둘째 줄을 원칙 `VOCAB-PREF` 와, 셋째 줄을 `ROLES` 의 묻는 조건 다섯 가지와 같은 낱말로 맞췄다",
+   "principle": "test_docs_drift.sh 655행 주석 '낱말이 갈라지면 두 지시 중 어느 쪽을 따를지 모델이 추정한다', spec 설계 5절",
+   "consequence": "변경 뒤 리마인더 둘째 줄과 VOCAB-PREF 의 적용 범위가 다르다."
+  },
+  {
+   "where": "Task 1 Step 6, Task 3 Step 4, Task 6 Step 5 (채택 전 커밋), Task 4 Step 4",
+   "type": "irreversible",
+   "claim": "원칙·리마인더·렌즈 description 을 재현 시험(Task 4)과 렌즈 비교(Task 7) 전에 main 에 커밋한다. 원칙 사본은 세션마다 이 파일에서 덮어써 모든 프로젝트에 실리므로, 채택이 정해지기 전의 문구가 곧바로 모든 세션에 적용된다. 채택하지 못했을 때 되돌리는 단계도 없다. Task 4 Step 4 가 가리키는 「후속 조건」은 Stop 훅 제안과 예산 초과만 다루고 원복을 다루지 않는다. 완화: 채택 전 변경은 별도 브랜치에 커밋하거나, Task 4 Step 4 에 기각 시 원복 커밋을 적는다.",
+   "file": "D:/projects/disciplined-coder/docs/superpowers/plans/2026-12-15-ask-less-report-clear.md",
+   "evidence": "- [ ] **Step 4: 애매하거나 악화가 큰 10~20쌍을 `side-by-side` 판독 페이지로 사용자에게 판독받고, 판독이 판정과 다르면 판독을 따른다. 채택하지 못하면 spec 「후속 조건」대로 보고한다**",
+   "counterpart_file": "D:/projects/disciplined-coder/CLAUDE.md",
+   "counterpart": "사본은 세션마다 이 파일에서 다시 덮어쓰므로 사본을 고치지 않는다.",
+   "principle": "CLAUDE.md 「지시를 바꿀 때의 시험」 채택 기준, spec 「제약」 첫 항목",
+   "consequence": "plan 순서대로 실행하면 시험하지 않은 지시문이 다른 프로젝트 세션에 실리고, 기각했을 때 원복 경로가 없다."
+  },
+  {
+   "where": "Architecture 문장, Task 4 Step 1",
+   "type": "contradiction",
+   "claim": "spec 은 렌즈 description 변경(Task 6 Step 1)을 원칙 재현 시험 턴 세트에 렌즈 직접 호출 턴을 넣어 확인하라고 한다. 그런데 plan 은 두 묶음이 서로의 완료를 기다리지 않는다고 하고, Task 4 Step 1 은 턴을 '「검증」 2의 턴 종류'에서만 고른다. 그 목록에 렌즈 직접 호출 턴이 없다. Task 4 가 Task 6 보다 먼저 실행되면 description 변경은 재현 시험을 거치지 않는다.",
+   "file": "D:/projects/disciplined-coder/docs/superpowers/plans/2026-12-15-ask-less-report-clear.md",
+   "evidence": "두 묶음은 서로의 완료를 기다리지 않는다.",
+   "counterpart_file": "D:/projects/disciplined-coder/docs/superpowers/specs/2026-12-15-ask-less-report-clear-design.md",
+   "counterpart": "렌즈 description 변경(호출자 주어)은 세션에 실리므로 2의 재현 시험 턴 세트에 렌즈를 직접 호출한 턴을 넣어 함께 확인한다.",
+   "principle": "spec 「검증」 마지막 문단, CLAUDE.md 「지시를 바꿀 때의 시험」(description 포함)",
+   "consequence": "description 변경을 검증하는 작업이 plan 에 없다."
+  },
+  {
+   "where": "Task 5 Step 1·Step 2",
+   "type": "over-engineering",
+   "claim": "계약은 counterpart_file 값을 제한하지 않으므로(키 존재만 확인) 'conversation 이 통과하는 검사'는 무엇을 고쳐도 통과하는 항진 검사다. 'lens-grounding 출력의 approach 가 실패하는 검사'도 변경 전에 이미 실패하는 쪽으로 판정된다(현행 types 에 approach 없음). 그래서 Step 2 의 '새 검사 FAIL' 기대는 세 검사 중 하나에서만 성립한다. 단순화: 항진 검사를 빼고 Step 2 기대를 approach 통과 검사로 한정한다.",
+   "file": "D:/projects/disciplined-coder/docs/superpowers/plans/2026-12-15-ask-less-report-clear.md",
+   "evidence": "- [ ] **Step 1: 실패하는 검사를 추가한다** — 두 렌즈의 예시 출력에 `type: approach` 지적이 계약을 통과하는 검사, `lens-grounding` 출력의 `approach` 가 실패하는 검사, `counterpart_file: \"conversation\"` 이 통과하는 검사.",
+   "counterpart_file": "D:/projects/disciplined-coder/scripts/lens_contract.json",
+   "counterpart": "\"issues\": [{ \"where\": true, \"type\": true, \"claim\": true, \"file\": true, \"evidence\": true,\n                           \"counterpart_file\": true, \"counterpart\": true, \"principle\": true, \"consequence\": true }],",
+   "principle": "domain-pruning 「분류」 항진 '무엇을 고쳐도 참인가 | 지워라'",
+   "consequence": "Step 2 의 기대 결과(새 검사 FAIL)가 세 검사 중 두 개에서 성립하지 않는다."
+  },
+  {
+   "where": "Review Focus 넷째 항목",
+   "type": "gap",
+   "claim": "선언한 규칙을 실행하는 곳이 없는 공백. '렌즈 출력'에 approach 가 나오면 계약 검사가 실패해야 한다고 적었지만, test_lens_contract.sh 의 example_ok 는 정의 파일의 「출력 예시」 블록만 대조하고 실제 렌즈 실행 출력은 검사하지 않는다. Task 5 테스트로는 이 상황을 잡지 못한다.",
+   "file": "D:/projects/disciplined-coder/docs/superpowers/plans/2026-12-15-ask-less-report-clear.md",
+   "evidence": "렌즈 출력에 `type: approach` 가 설계 결함·반박 렌즈 밖(대조·독자 렌즈)에서 나오는 상황: 계약 검사가 실패해야 한다(Task 5 테스트).",
+   "counterpart_file": "D:/projects/disciplined-coder/scripts/test_lens_contract.sh",
+   "counterpart": "# example_ok <정의 파일> <렌즈 이름> — 「출력 예시」 절의 첫 ```json 블록을 계약과 대조한다.",
+   "principle": "lens-adversarial 체크리스트 「공백」(선언한 규칙의 실행처)",
+   "consequence": "Review Focus 가 약속한 실패 검출을 하는 장치가 없다."
+  },
+  {
+   "where": "Task 7 Step 3·Step 5",
+   "type": "gap",
+   "claim": "산출물 형태의 공백. 비교 입력마다 렌즈에 줄 프롬프트(MODE·TARGET·CRITERIA 줄과 배경)를 어떻게 구성하는지 정하지 않았다. 특히 포럼 자료 사례의 n/a 는 호출자가 대상을 남이 쓴 자료라고 적었을 때만 나오는데, 그 선언을 프롬프트에 넣는다는 지시가 없다. 프롬프트 파일을 저장할 위치도 없다(결과 위치만 --out).",
+   "file": "D:/projects/disciplined-coder/docs/superpowers/plans/2026-12-15-ask-less-report-clear.md",
+   "evidence": "포럼 자료 요약(2026-12-01 23:59 `C--Users-CHSHIN` 세션의 대상 파일)",
+   "counterpart_file": "D:/projects/disciplined-coder/docs/superpowers/specs/2026-12-15-ask-less-report-clear-design.md",
+   "counterpart": "호출자가 대상을 남이 쓴 자료(요약·인용할 외부 문서)로 적으면 실행하지 않고 `notes` 에 `n/a` 로 남긴다.",
+   "principle": "spec 「검증」 3 포럼 자료 통과 기준",
+   "consequence": "포럼 사례의 통과·실패가 렌즈 정의가 아니라 프롬프트 작성 방식에 따라 갈린다."
+  },
+  {
+   "where": "Task 4 Step 1, Task 7 Step 3 (세션 원문 입력)",
+   "type": "risk",
+   "claim": "턴과 비교 입력의 원천이 %USERPROFILE%\\.claude\\projects 의 세션 기록인데, 이 기록은 자동 삭제된다(11-11 이전 기록은 이미 없음). Task 1~3 구현과 비용 승인을 기다리는 사이 11월 세션이 삭제될 수 있다. plan 에는 원문을 저장소 밖 .dc-eval 로 먼저 복사하는 단계가 없다. 완화: Task 4·7 첫 단계에서 대상 세션 원문을 %USERPROFILE%\\.dc-eval\\ 로 복사한다.",
+   "file": "D:/projects/disciplined-coder/docs/superpowers/plans/2026-12-15-ask-less-report-clear.md",
+   "evidence": "- [ ] **Step 1: spec 「검증」 2의 턴 종류마다 관찰 보고(`docs/html-reports/2026-12-15-session-observers.html` 와 그 원문 세션)에서 턴을 골라 목록을 만든다. 숨긴 턴 세트를 따로 둔다**",
+   "counterpart_file": "D:/projects/disciplined-coder/docs/superpowers/specs/2026-12-15-ask-less-report-clear-design.md",
+   "counterpart": "실제 세션 120개(2026-11-11~12-15, 그 전 기록은 자동 삭제되어 이 PC 에 없음)",
+   "principle": "CLAUDE.md 「지시를 바꿀 때의 시험」 '대화 원문과 답은 저장소 밖 `%USERPROFILE%\\.dc-eval\\` 에 둔다'",
+   "consequence": "plan 에 원문 보존 단계가 없다."
+  },
+  {
+   "where": "Task 6 Step 5 커밋 위치와 Task 7 Step 6",
+   "type": "contradiction",
+   "claim": "Task 7 Step 6 은 기준을 통과하지 못하면 'Task 6 정의를 고치기 전에' 보고하라고 해서, 비교 결과가 정의 확정보다 먼저 나오는 순서를 전제한다. 그런데 Task 6 Step 5 에서 이미 정의를 커밋해 확정했다. 비교가 실패해도 실패한 정의가 main 에 남는다.",
+   "file": "D:/projects/disciplined-coder/docs/superpowers/plans/2026-12-15-ask-less-report-clear.md",
+   "evidence": "- [ ] **Step 6: 결과를 사용자에게 보고한다. 통과하지 못한 기준이 있으면 Task 6 정의를 고치기 전에 원인과 함께 보고한다**",
+   "counterpart_file": "D:/projects/disciplined-coder/docs/superpowers/plans/2026-12-15-ask-less-report-clear.md",
+   "counterpart": "- [ ] **Step 5: `bash scripts/test_lens_contract.sh` 와 `bash scripts/test_docs_drift.sh` → `FAIL=0`(lens-review 본문 글자 수 상한 포함), 커밋**",
+   "principle": "spec 「제약」 '세션에 실리지 않는 렌즈 정의 본문(입력 점검, 접근 공격 단계)은 「검증」 3의 렌즈 단위 비교로 확인한다'",
+   "consequence": "렌즈 비교가 실패해도 이미 커밋된 정의를 되돌리는 경로가 없다."
+  },
+  {
+   "where": "Task 2 Files",
+   "type": "gap",
+   "claim": "Step 1·Step 3 은 docs/domain-korean.md 도 고치고 커밋하는데, Files 에는 domain-discipline.md 만 있다. Files 목록으로 범위를 잡는 실행 세션은 domain-korean.md 를 놓친다.",
+   "file": "D:/projects/disciplined-coder/docs/superpowers/plans/2026-12-15-ask-less-report-clear.md",
+   "evidence": "- Modify: `docs/domain-discipline.md` (바꾼 조항 ID 아래)",
+   "counterpart_file": "D:/projects/disciplined-coder/docs/superpowers/plans/2026-12-15-ask-less-report-clear.md",
+   "counterpart": "- [ ] **Step 3: 커밋** (`git add docs/domain-discipline.md docs/domain-korean.md`)",
+   "principle": "lens-adversarial 체크리스트 「공백」(산출물 위치)",
+   "consequence": "Task 2 안에서 Files 목록과 커밋 대상이 다르다."
+  },
+  {
+   "where": "Task 목록 전체 중 Task 7 뒤 (spec 9절 마지막 항목 대응 작업 없음)",
+   "type": "gap",
+   "claim": "spec 요구가 plan 작업으로 이어지지 않는 공백. spec 은 미룬 장치를 판단한 뒤 인계 문서와 같은 이름의 폴더를 지우라고 하는데, 그 판단과 삭제를 맡은 Task 가 없다. Task 7 은 이 폴더의 case.md 를 입력으로만 쓴다.",
+   "file": "D:/projects/disciplined-coder/docs/superpowers/plans/2026-12-15-ask-less-report-clear.md",
+   "evidence": "- [ ] **Step 3: 비교 입력을 모은다** — 종목 선별 답(`HANDOFF-frame-attack-reviewer/case.md`)",
+   "counterpart_file": "D:/projects/disciplined-coder/docs/superpowers/specs/2026-12-15-ask-less-report-clear-design.md",
+   "counterpart": "- 인계 문서 `HANDOFF-frame-attack-reviewer.md` 와 같은 이름의 폴더는 비목표로 미룬 장치를 판단한 뒤 지운다.",
+   "principle": "spec 설계 9절",
+   "consequence": "plan 을 끝까지 실행해도 인계 문서와 폴더가 남는다(세션 시작마다 scaffold.sh 가 잔존을 알린다)."
+  }
+ ],
+ "notes": "MODE=design. CRITERIA 세 파일을 모두 읽었다(CLAUDE.md 는 세션 컨텍스트로 받은 본문). 검토 관점: 실패 모드(리마인더 217자 초과, 채택 전 커밋, 세션 원문 삭제), 과설계(Task 5 항진 검사), 비가역(채택 전 main 커밋이 전 프로젝트 사본에 실림), 위험(원문 보존), 모순(목록 수, 묶음 독립 대 description 재현 시험, Task 6 커밋 대 Task 7 Step 6), 공백(Review Focus 넷째 항목의 실행처, 비교 프롬프트 형식, Task 2 Files, HANDOFF 삭제), 드리프트(리마인더 둘째 줄 대 VOCAB-PREF), 스코프(두 묶음이 독립이지만 spec 이 한 설계로 승인했고 Task 간 인터페이스가 작아 분할 지적은 하지 않음). 리마인더 글자 수는 조건 낱말을 손으로 센 추정이고 실측하지 않았다. 확인하려면 바꾼 셋째 줄로 test_docs_drift.sh 663행 계산을 실행하면 된다. Task 7 의 test_lens_compare.sh 영구 추가는 과설계 후보로 보았으나 domain-pruning 「분류」에 맞는 분류가 없어(코드 동작 검사는 '유지') 지적하지 않았다."
+}
