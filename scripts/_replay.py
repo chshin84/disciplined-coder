@@ -475,6 +475,7 @@ state things plainly, give full detail on request, never trade correctness for b
 def api_generate(hist, ask, text):
     """REPLAY_BACKEND=api: claude -p 대신 Messages API 로 답을 만든다(_claude_api.py). (이전 대화 메시지 수, claude -p 형식의 결과 dict).
     시스템 지시는 설정 CLAUDE.md 글, 출력 스타일 Concise, 도구 없음 안내다. 이전 대화는 write_session 과 같은 방식으로 합친다."""
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
     import _claude_api as CA
     merged = merged_history(hist)
     system = ('You are Claude Code, an interactive CLI agent that helps users with software engineering tasks.' + NL + NL
