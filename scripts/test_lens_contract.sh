@@ -253,7 +253,7 @@ check "예시에 계약 밖 칸이 있으면 잡는다" \
 approach_fx() {  # approach_fx <렌즈 이름> <출력 파일> — 지적 한 건이 approach 인 최소 예시 정의를 만든다.
   printf '## 출력 예시\n\n```json\n{ "lens": "%s", "read": [], "issues": [{ "where": "w", "type": "approach", "claim": "c", "file": "f", "evidence": "e", "counterpart_file": "conversation", "counterpart": "c", "principle": "p", "consequence": "q" }], "notes": "" }\n```\n' "$1" > "$2"
 }
-approach_fx lens-adversarial "$FX/ap_adv.md"; approach_fx lens-rebuttal "$FX/ap_reb.md"; approach_fx lens-grounding "$FX/ap_gr.md"
+approach_fx lens-adversarial "$FX/ap_adv.md"; approach_fx lens-rebuttal "$FX/ap_reb.md"; sed -i 's/"notes": ""/"notes": "", "queries": []/' "$FX/ap_reb.md"; approach_fx lens-grounding "$FX/ap_gr.md"
 check "설계 결함·반박 렌즈 계약이 approach 지적을 받는다" \
   "example_ok \"\$FX/ap_adv.md\" lens-adversarial 2>/dev/null && example_ok \"\$FX/ap_reb.md\" lens-rebuttal 2>/dev/null"
 check "대조 렌즈 계약은 approach 지적을 받지 않는다" "! example_ok \"\$FX/ap_gr.md\" lens-grounding 2>/dev/null"
