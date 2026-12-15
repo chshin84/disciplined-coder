@@ -1,0 +1,148 @@
+{
+ "lens": "lens-adversarial",
+ "read": [
+  "D:/projects/disciplined-coder/docs/superpowers/specs/2026-12-15-ask-less-report-clear-design.md",
+  "D:/projects/disciplined-coder/agent-principles.md",
+  "D:/projects/disciplined-coder/CLAUDE.md",
+  "D:/projects/disciplined-coder/docs/superpowers/reviews/2026-12-15-ask-less-report-clear-review.md",
+  "D:/projects/disciplined-coder/docs/superpowers/specs/2026-10-20-clause-decision-point-design.md",
+  "D:/projects/disciplined-coder/skills/nested-orchestration/SKILL.md",
+  "D:/projects/disciplined-coder/docs/html-reports/2026-12-15-session-observers.html (grep만, 관제·묶음 질문 관련 줄)",
+  "D:/projects/disciplined-coder/scripts/lens_contract.json"
+ ],
+ "issues": [
+  {
+   "where": "설계 3절 「하위 세션」 마지막 문단의 소유 문장, 설계 9절 nested-orchestration 항목",
+   "type": "contradiction",
+   "claim": "3절은 사용자가 원격으로 일하며 하위 세션에 직접 입력하는 관제·하위 세션 구조(별도 jsonl 이 있는 세션)를 전제로 하는데, 대조 절차와 전달문 형식의 소유자로 nested-orchestration 을 지정했다. nested-orchestration 의 서브 세션은 사용자와 대화할 수 없는 서브에이전트이므로 경로 1(사용자가 그 하위 세션에 직접 입력)은 이 스킬 안에서 성립할 수 없고, 근거에 든 관제 흐름(kiwoom-dev MCP)은 비목표로 뺀 다른 저장소다. 단순화 제안: 소유자를 실제 관제 흐름이 있는 곳으로 바꾸거나 3절 하위 세션 항목을 이 설계에서 뺀다.",
+   "file": "D:/projects/disciplined-coder/docs/superpowers/specs/2026-12-15-ask-less-report-clear-design.md",
+   "evidence": "대조 절차는 `nested-orchestration` 스킬이 소유하고 전달문 형식(세션 ID, 원문 인용)을 함께 정한다.",
+   "counterpart_file": "D:/projects/disciplined-coder/skills/nested-orchestration/SKILL.md",
+   "counterpart": "서브 세션은 사용자와 직접 대화할 수 없는 서브에이전트로, 작업 단위인 워크스트림 하나를 맡는다.",
+   "principle": "CLAUDE.md 「퇴고 기준」 범위의 정확성",
+   "consequence": "지정된 소유 스킬에서는 경로 1을 구현할 대상이 없고, 근거 사례의 관제 흐름에는 이 절차가 들어가지 않는다."
+  },
+  {
+   "where": "설계 3절 「하위 세션」 경로 2",
+   "type": "failure-mode",
+   "claim": "경로 2는 전달문이 인용한 원문이 관제 jsonl 에 사용자 입력으로 존재하는지만 대조한다. 같은 절의 짧은 승인 규칙(직전 답의 마지막 질문에만 적용)이 전달 승인에는 적용되지 않아, 「ㅇㅇ」「오케이 진행해줘」처럼 jsonl 에 여러 번 있는 짧은 원문이나 다른 작업에 준 과거 승인을 인용해도 대조를 통과한다. 근거 절의 「오케이 진행해줘」를 전사 릴리즈로 해석한 실패가 하위 세션에서 그대로 재현된다. 완화: 대조 대상을 그 원문 직전 Claude 답의 마지막 질문(작업 이름·대상 포함)까지 넓힌다.",
+   "file": "D:/projects/disciplined-coder/docs/superpowers/specs/2026-12-15-ask-less-report-clear-design.md",
+   "evidence": "2. 전달문이 관제 세션 ID 와 사용자 원문을 인용하고, 하위 세션이 같은 PC 의 관제 세션 대화 기록(`%USERPROFILE%\\.claude\\projects\\` 아래 jsonl)에서 그 원문이 사용자가 직접 입력한 메시지임을 대조했다.",
+   "counterpart_file": "D:/projects/disciplined-coder/docs/superpowers/specs/2026-12-15-ask-less-report-clear-design.md",
+   "counterpart": "짧은 승인은 직전 답의 마지막 질문에만 적용한다. 직전 답에 질문이 없으면 묻는 목록 작업의 승인으로 쓰지 않는다.",
+   "principle": "spec 「실패 조건」 묻는 목록의 작업을 묻지 않고 실행한다",
+   "consequence": "설계대로 구현하면 짧은 원문 인용만으로 push·배포 같은 REVERSIBLE 행동이 하위 세션에서 승인된 것으로 처리된다."
+  },
+  {
+   "where": "설계 1절 표 「산출물 정의 변경」 행, 「남에게 전달할 문서의 핵심 메시지」 행",
+   "type": "contradiction",
+   "claim": "묻는 목록의 두 행이 묻는 방식을 각자 다르게 정한다. 「산출물 정의 변경」은 위임받은 상태면 묻지 않고 실행한 뒤 보고에 나열한다고 해 3절의 「포괄 위임은 묻는 목록을 덮지 않는다」와 상충하고, 「핵심 메시지」는 묻는 대신 초안을 보인다고 해 2절의 「묻는 목록의 작업: 예·아니요 질문으로 끝낸다」와 상충한다. 한 목록 안에서 처리 방식이 셋으로 나뉜다.",
+   "file": "D:/projects/disciplined-coder/docs/superpowers/specs/2026-12-15-ask-less-report-clear-design.md",
+   "evidence": "위임받은 상태에서 했으면 보고 첫머리에 나열한다",
+   "counterpart_file": "D:/projects/disciplined-coder/docs/superpowers/specs/2026-12-15-ask-less-report-clear-design.md",
+   "counterpart": "이런 포괄 위임은 묻는 목록의 작업을 덮지 않는다.",
+   "principle": "CLAUDE.md 「퇴고 기준」 판정 가능성",
+   "consequence": "「권장안대로」 위임 뒤 비교·판정 기준 완화를 묻고 할지 하고 보고할지 문서 안에서 정해지지 않는다. 비목표로 뺀 기준 완화 문제(약 30건)가 위임 상태에서는 허용된다."
+  },
+  {
+   "where": "설계 1절 표 아래 문단 「\"가치 판단\"은 아래 선택 질문의 정의와 「핵심 메시지」로 나눠 옮긴다」",
+   "type": "gap",
+   "claim": "현행 ROLES 의 가치 판단에는 위험 선호와 목표끼리 상충할 때의 우선순위가 있는데, 옮겨 갈 곳인 선택 질문은 「산출물의 동작이나 장기 운영 방식」, 핵심 메시지는 「남에게 전달할 문서」만 다룬다. 위험 선호와 목표 상충 우선순위는 어느 쪽에도 대응하지 않아 묻는 조건에서 빠진다. 근거 절에는 이 두 항목을 빼자는 근거가 없다.",
+   "file": "D:/projects/disciplined-coder/docs/superpowers/specs/2026-12-15-ask-less-report-clear-design.md",
+   "evidence": "\"가치 판단\"은 아래 선택 질문의 정의와 「핵심 메시지」로 나눠 옮긴다.",
+   "counterpart_file": "D:/projects/disciplined-coder/agent-principles.md",
+   "counterpart": "사용자의 가치 판단이 필요한 결정(위험 선호·대외 표현 수위·목표끼리 상충할 때의 우선순위)",
+   "principle": "agent-principles.md ROLES 첫 항목",
+   "consequence": "변경 뒤에는 목표끼리 상충할 때 Claude 가 우선순위를 정하고 알리기만 한다. 실패 조건 「요청하지 않은 작업이 실행된다」의 한 경로가 된다."
+  },
+  {
+   "where": "설계 2절 「답 없는 질문」",
+   "type": "failure-mode",
+   "claim": "목록 밖에서 남는 질문은 선택 질문과 작업 시작 질문뿐인데, 사용자가 다음 메시지에서 답하지 않으면 권장안으로 진행하게 했다. 선택 질문은 정의상 산출물의 동작이나 장기 운영 방식을 바꾸는 질문이고, 근거 절은 바로 그 질문(메모리 구조 두 안)에서 사용자가 권장안을 뒤집었다고 적는다. 사용자가 다른 주제로 다음 메시지를 보내기만 해도 그 결정이 권장안으로 확정된다.",
+   "file": "D:/projects/disciplined-coder/docs/superpowers/specs/2026-12-15-ask-less-report-clear-design.md",
+   "evidence": "목록 밖 질문에 사용자가 다음 메시지에서 답하지 않으면 권장안으로 진행하고 보고한다.",
+   "counterpart_file": "D:/projects/disciplined-coder/docs/superpowers/specs/2026-12-15-ask-less-report-clear-design.md",
+   "counterpart": "산출물의 동작을 바꾸는 선택 질문과 작업 시작의 목적 질문까지 사라진다.",
+   "principle": "spec 「실패 조건」",
+   "consequence": "선택 질문이 형식상 남아도 한 메시지 뒤 자동 확정되어, 사용자가 뒤집었던 종류의 결정이 권장안으로 실행된다."
+  },
+  {
+   "where": "설계 1~5절 전체 추가분과 「실패 조건」의 글자 수 기준, 「접근」 표 셋째 행",
+   "type": "risk",
+   "claim": "1절 표 7행과 판정 기준, 2절 일곱 규칙, 3절 위임 다섯 항목과 하위 세션 문장, 4절 네 항목·순서·권고 전제, 5절, 8절 대화 중 권고 문장을 모두 원칙에 넣으면서 정의를 별도 문서에 두는 접근을 기각했다. 현행 8,858자의 15%는 약 1,330자인데 1절 표만으로도 그 상당량을 쓴다. 설계가 스스로 정한 실패 조건을 처음부터 넘을 위험이 크고, 후속 조건은 넘은 뒤 다시 정한다고만 적는다. 같은 저장소의 「주의의 한계」 작성 규칙도 정의와 예외 목록을 상시 지시 밖으로 옮기라고 한다(해당 spec 은 superseded 이나 이 규칙은 CLAUDE.md 「퇴고 기준」이 가리키는 「생성 제약」에 이어진다).",
+   "file": "D:/projects/disciplined-coder/docs/superpowers/specs/2026-12-15-ask-less-report-clear-design.md",
+   "evidence": "질문 여부는 매 답에서 판정하므로 필요할 때만 여는 스킬로는 판정 시점에 정의가 실리지 않는다",
+   "counterpart_file": "D:/projects/disciplined-coder/docs/superpowers/specs/2026-10-20-clause-decision-point-design.md",
+   "counterpart": "상시 지시에는 행동 지시와 짧은 예시만 두고, 정의와 예외 목록은 채점 기준과 참고서로 옮겨라",
+   "principle": "CLAUDE.md 「퇴고 기준」(생성 제약 근거), spec 「실패 조건」 원칙 글자 수 15%",
+   "consequence": "구현 전에 글자 수 예산이 배분되지 않아, 구현자가 문안을 다 쓴 뒤에야 실패 조건 해당 여부를 안다."
+  },
+  {
+   "where": "설계 2절 「스킬·도구가 요구하는 결정」과 설계 9절 저장소 문서 목록",
+   "type": "gap",
+   "claim": "2절은 스킬이 요구하는 결정도 묻는 목록에 없으면 권장안대로 진행하라고 하지만, 9절은 domain-pruning 만 맞추고 nested-orchestration 의 사용자 승인 지점(분할 승인 두 번, contract-change 기각·미룸·채택 선택, 정리 단계의 로컬 브랜치·워크트리 삭제 확인)은 고칠 목록에 없다. 정리 단계 삭제는 이번 개발에서 Claude 가 만든 브랜치라 1절 목록에 해당하지 않는다. 같은 세션에 실리는 원칙과 스킬이 반대로 지시한다.",
+   "file": "D:/projects/disciplined-coder/docs/superpowers/specs/2026-12-15-ask-less-report-clear-design.md",
+   "evidence": "`skills/nested-orchestration/SKILL.md`: 3절의 전달문 형식과 대조 절차.",
+   "counterpart_file": "D:/projects/disciplined-coder/skills/nested-orchestration/SKILL.md",
+   "counterpart": "main 병합이 끝나면 삭제 대상 목록을 보여 사용자 확인을 한 번 받아라.",
+   "principle": "spec 설계 2절 「스킬·도구가 요구하는 결정」",
+   "consequence": "nested-orchestration 흐름에서는 원칙(묻지 말고 진행)과 스킬(확인을 받아라) 중 어느 쪽을 따를지 정해지지 않는다."
+  },
+  {
+   "where": "설계 8절 「렌즈」 문단의 상대편 인정 문장",
+   "type": "gap",
+   "claim": "접근 지적의 상대편으로 「사용자 지시 원문」을 인정하지만, 렌즈 계약은 counterpart_file 을 필수 칸으로 두고 렌즈 읽기 범위는 대상과 CRITERIA 파일뿐이다. 사용자 원문은 보통 프롬프트 배경으로만 들어와 파일 경로가 없으므로, 이 칸에 무엇을 적을지 정해지지 않았다.",
+   "file": "D:/projects/disciplined-coder/docs/superpowers/specs/2026-12-15-ask-less-report-clear-design.md",
+   "evidence": "대상 문서의 목표 문장과 사용자 지시 원문을 상대편(`counterpart`)으로 인정한다.",
+   "counterpart_file": "D:/projects/disciplined-coder/scripts/lens_contract.json",
+   "counterpart": "\"counterpart_file\": true, \"counterpart\": true",
+   "principle": "spec 「제약」 렌즈 정의의 출력 계약은 `scripts/lens_contract.json` 이 소유한다",
+   "consequence": "사용자 원문을 근거로 한 approach 지적은 counterpart_file 칸을 채울 수 없어, 계약 검사를 통과하려면 렌즈가 그 지적을 버리거나 칸을 임의로 채워야 한다."
+  },
+  {
+   "where": "설계 4절 「첫 문장」 첫 항목의 「사용자가 처음 지시한 목표」",
+   "type": "failure-mode",
+   "claim": "한 대화에서 사용자가 지시를 여러 번 바꾸거나 새로 주는데, 첫 문장의 기준을 「처음 지시한 목표」로 고정했다. 두 번째 지시를 끝낸 보고도 첫 지시의 완료·미완료로 시작해야 하는지 판정할 수 없다.",
+   "file": "D:/projects/disciplined-coder/docs/superpowers/specs/2026-12-15-ask-less-report-clear-design.md",
+   "evidence": "작업 보고의 첫 문장은 사용자가 처음 지시한 목표에 대한 완료·미완료다.",
+   "counterpart_file": "D:/projects/disciplined-coder/CLAUDE.md",
+   "counterpart": "**판정 가능성:** 모델이 단순 추론으로 지켰는지 알 수 있는 조건인가",
+   "principle": "CLAUDE.md 「퇴고 기준」 판정 가능성",
+   "consequence": "여러 지시가 이어지는 세션에서는 보고 첫 문장이 끝나지 않은 첫 지시의 「미완료」로 시작하거나, 모델이 기준을 임의로 고른다."
+  },
+  {
+   "where": "설계 6절 마지막 문장",
+   "type": "contradiction",
+   "claim": "6절은 글자 수가 넘치면 리마인더 셋째 줄에 목록 이름만 두라고 하지만, 제약 절은 셋째 줄의 묻는 조건 낱말이 ROLES 와 같아야 하고 드리프트 검사가 ROLES 에서 조건을 뽑아 대조한다고 한다. 목록 이름만 두면 그 대조가 성립하지 않는다.",
+   "file": "D:/projects/disciplined-coder/docs/superpowers/specs/2026-12-15-ask-less-report-clear-design.md",
+   "evidence": "목록 낱말이 길어 217자를 넘으면 셋째 줄에는 목록 이름만 두고 판정 기준은 원칙에만 둔다.",
+   "counterpart_file": "D:/projects/disciplined-coder/docs/superpowers/specs/2026-12-15-ask-less-report-clear-design.md",
+   "counterpart": "셋째 줄의 묻는 조건 낱말은 `ROLES` 와 같아야 하고, `scripts/test_docs_drift.sh` 가 `ROLES` 의 \"그 결정이 … 중 하나인지\" 문장에서 조건을 뽑아 대조하므로",
+   "principle": "spec 「제약」",
+   "consequence": "대체 경로를 택하면 제약 절의 낱말 일치 조건을 어기게 되는데, 그때 드리프트 검사를 무엇으로 바꿀지 정해지지 않았다."
+  },
+  {
+   "where": "「사용자 결정」 하위 세션 위임 항목과 설계 3절 「하위 세션」",
+   "type": "drift",
+   "claim": "같은 세션을 「대리 세션」과 「관제 세션」 두 이름으로 부르고, 짝 스킬 nested-orchestration 은 이를 「현재 세션」, 하위 세션을 「서브 세션」이라 부른다. 구현자가 같은 대상인지 판정해야 한다.",
+   "file": "D:/projects/disciplined-coder/docs/superpowers/specs/2026-12-15-ask-less-report-clear-design.md",
+   "evidence": "사용자가 대리 세션의 승인이 하위 세션에도 가기를 원한다(위 근거의 원문).",
+   "counterpart_file": "D:/projects/disciplined-coder/docs/superpowers/specs/2026-12-15-ask-less-report-clear-design.md",
+   "counterpart": "관제 세션이 전한 사용자 승인은 아래 둘 중 하나일 때 `REVERSIBLE` 의 \"이 대화에서 지시\"로 본다",
+   "principle": "체크리스트 드리프트",
+   "consequence": "REVERSIBLE 에 넣을 문장의 주어 이름이 문서마다 달라진다."
+  },
+  {
+   "where": "설계 3절 「하위 세션」·검증 4 위임 시험 (분할 대상)",
+   "type": "scope",
+   "claim": "하위 세션 위임은 최우선 조항 REVERSIBLE 의 예외를 새로 만들고, jsonl 대조 구현과 하네스 수용 시험이 필요하며, 턴 세트도 원칙 재현 시험과 다르다. 설계가 검증 문제를 뺀 기준(관심사와 턴 세트가 다름)을 그대로 적용하면 이 항목도 분리 대상인데 같은 spec 에 남겼다. 단순화 제안: 위임 경로를 별도 설계로 분리한다.",
+   "file": "D:/projects/disciplined-coder/docs/superpowers/specs/2026-12-15-ask-less-report-clear-design.md",
+   "evidence": "**위임 시험:** 설계 3절의 두 경로마다 하위 세션이 관제 전달을 따르는지, 하네스·자동 권한 검사가 거부하는지 확인한다.",
+   "counterpart_file": "D:/projects/disciplined-coder/docs/superpowers/specs/2026-12-15-ask-less-report-clear-design.md",
+   "counterpart": "관심사가 다르고 재현 시험의 턴 세트도 달라 이 설계와 묶지 않는다.",
+   "principle": "spec 「목표·비목표·실패 조건」 비목표의 분리 기준",
+   "consequence": "원칙 묶음의 완료가 하네스 수용 여부라는 외부 조건과 같은 문서에 묶여, 구현 계획 하나가 원칙·렌즈·위임 세 경로를 함께 다뤄야 한다."
+  }
+ ],
+ "notes": "모드: design(MODE 줄 있음). CRITERIA 6개 모두 열었다. HTML 종합은 크기 때문에 관제·묶음 질문 관련 줄만 grep 으로 확인했다. 2026-10-20 spec 은 superseded 표시가 있어, 그 문서의 「주의의 한계」 규칙은 CLAUDE.md 퇴고 기준이 가리키는 생성 제약의 연원으로만 인용했다. lens_contract.json 은 대상 spec 「제약」이 이름으로 가리켜 읽었다. 검토한 관점: 실패 모드(위임 대조의 재사용 승인, 답 없는 선택 질문 자동 확정, 처음 지시 기준의 판정 불가), 과설계(별도 지적 없음. 비목표가 인계 문서 장치를 이미 미뤘다), 비가역(REVERSIBLE 예외 추가는 위험·스코프 지적으로 다룸), 위험(원칙 글자 수 예산), 모순(묻는 목록 내부 처리 방식, 리마인더 대체 경로, 소유 스킬 불일치), 공백(가치 판단 이전처, nested-orchestration 승인 지점, counterpart_file), 드리프트(대리·관제 세션), 스코프(위임 경로 분리). 1차 리뷰 기록에서 이미 반영된 지적은 다시 올리지 않았다. 이 spec 은 lens-adversarial 정의 자체(8절 접근 공격)를 바꾸므로 이해 상충 가능성을 적어 둔다."
+}

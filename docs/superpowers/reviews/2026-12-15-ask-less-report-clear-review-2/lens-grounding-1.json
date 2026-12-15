@@ -1,0 +1,136 @@
+{
+ "lens": "lens-grounding",
+ "read": [
+  "D:/projects/disciplined-coder/docs/superpowers/specs/2026-12-15-ask-less-report-clear-design.md",
+  "D:/projects/disciplined-coder/agent-principles.md",
+  "D:/projects/disciplined-coder/hooks/reply_reminder_userpromptsubmit.sh",
+  "D:/projects/disciplined-coder/scripts/test_docs_drift.sh (1-65, 239-261, 620-680 행과 grep)",
+  "D:/projects/disciplined-coder/scripts/lens_contract.json",
+  "D:/projects/disciplined-coder/docs/superpowers/specs/2026-10-20-clause-decision-point-design.md (절 제목과 34·92행)",
+  "D:/projects/disciplined-coder/skills/domain-plugin/SKILL.md (70행)",
+  "D:/projects/disciplined-coder/skills/nested-orchestration/SKILL.md (절 제목, 62·64·204·244·280행)",
+  "D:/projects/disciplined-coder/skills/domain-pruning/SKILL.md (19·38·52행)",
+  "D:/projects/disciplined-coder/CLAUDE.md",
+  "D:/projects/disciplined-coder/docs/html-reports/2026-12-15-session-observers.html",
+  "D:/projects/disciplined-coder/docs/superpowers/reviews/2026-12-15-ask-less-report-clear-review.md",
+  "D:/projects/disciplined-coder/docs/domain-discipline.md (116·142행, grep)",
+  "D:/projects/disciplined-coder/agents/lens-*.md (description 줄)",
+  "C:/Users/CHSHIN/AppData/Local/Temp/claude/s/380999573460/scratchpad/obs/rep_c8_fact.md",
+  "C:/Users/CHSHIN/AppData/Local/Temp/claude/s/380999573460/scratchpad/obs/rep_c8_effort.md",
+  "C:/Users/CHSHIN/AppData/Local/Temp/claude/s/380999573460/scratchpad/obs/rep_c5_judge.md (60-119행)",
+  "C:/Users/CHSHIN/AppData/Local/Temp/claude/s/380999573460/scratchpad/obs/rep_*.md (인용·수치 grep)"
+ ],
+ "issues": [
+  {
+   "where": "목표·비목표·실패 조건 > 실패 조건 다섯째 항목",
+   "type": "contradiction",
+   "claim": "spec 은 원칙 글자 수가 8,858자에서 15% 늘 때까지(약 10,190자) 허용한다. 그런데 기존 결정론 검사는 원칙 사본과 금지어 상시 보기의 합이 9,600자 이상이면 실패한다. 8,858자가 원칙만 센 값이면 지금도 합계가 9,600자를 넘어 검사가 실패해야 하므로, 8,858은 합계 값이거나 잘못 센 값이다. 어느 쪽이든 15% 허용폭은 기존 상한과 상충하고, 「제약」 절은 이 상한을 언급하지 않는다. 참고서에 남은 원칙 사본 측정값은 4,315자다.",
+   "file": "D:/projects/disciplined-coder/docs/superpowers/specs/2026-12-15-ask-less-report-clear-design.md",
+   "evidence": "원칙 글자 수가 현행(8,858자)보다 15% 넘게 늘거나, 리마인더가 현행 글자 수(217자)를 넘는다. 기준은 Claude 가 정했다.",
+   "counterpart_file": "D:/projects/disciplined-coder/scripts/test_docs_drift.sh",
+   "counterpart": "check \"원칙 사본과 상시 보기의 합이 9,600자 미만이다\" \"[ -s \\\"\\$VIEW\\\" ] && [ \\\"\\$ALWAYS_N\\\" -lt 9600 ]\"",
+   "principle": "CLAUDE.md 「변경 뒤 실행」(FAIL=0 계약), docs/domain-discipline.md 116행 「두 상한(9,600자 미만, 217자 이하)」",
+   "consequence": "실패 조건 안이라고 판정한 원칙 증가분이 「검증」 1번 결정론 검사에서 실패할 수 있다. 원칙 글자 수의 측정 대상이 문서에 정해지지 않았다."
+  },
+  {
+   "where": "근거 > 결론과 완료가 묻힌 보고 > 넷째 항목",
+   "type": "mismatch",
+   "claim": "관찰 보고의 13은 묶음 7에서 '체크포인트'가 든 Claude 줄의 전체 수다. 교정(12-11 04:21) 앞의 23:42·00:25·04:19 사용도 이 13줄에 들어간다. spec 은 이 수를 교정 뒤 사용 횟수로 적었다(종합 HTML 도 같은 표현).",
+   "file": "D:/projects/disciplined-coder/docs/superpowers/specs/2026-12-15-ask-less-report-clear-design.md",
+   "evidence": "commit 을 「체크포인트」로 불러 업로드로 오해했고 교정 뒤에도 13회 사용.",
+   "counterpart_file": "C:/Users/CHSHIN/AppData/Local/Temp/claude/s/380999573460/scratchpad/obs/rep_c7_lang.md",
+   "counterpart": "- **반복 형태:** CLAUDE 줄 중 '체크포인트'가 들어간 줄이 13줄이다.",
+   "principle": "관찰 보고 rep_c7_lang.md 1-5절",
+   "consequence": "교정 뒤 재사용 규모가 실제보다 크게 적혔다. 이 수치는 설계 5절 「사용자가 되물었거나 오해한 용어는 그 대화에서 다시 쓰지 않는다」의 근거로 쓰인다."
+  },
+  {
+   "where": "근거 > 묻는 목록 낱말의 판정 불가 > 비용",
+   "type": "mismatch",
+   "claim": "2.4달러를 9번 실행하면 약 21.6달러이므로 누적 34달러가 되지 않는다. 원문 인용에는 1회 2.39달러와 누적 34.03달러만 있고 9회라는 횟수는 없다. 관찰자의 산식을 spec 이 그대로 옮겼다.",
+   "file": "D:/projects/disciplined-coder/docs/superpowers/specs/2026-12-15-ask-less-report-clear-design.md",
+   "evidence": "(2.4달러 9회에 누적 34달러, 시나리오 7개 38달러)",
+   "counterpart_file": "C:/Users/CHSHIN/AppData/Local/Temp/claude/s/380999573460/scratchpad/obs/rep_c5_judge.md",
+   "counterpart": "[12-06T00:40] CLAUDE: \"「정상」 v2 시나리오 1회는 2.39달러\" ... [03:17] CLAUDE: \"누적 34.03달러로 승인된 35달러 상한 안에서 마쳤습니다.\"",
+   "principle": "관찰 보고 rep_c5_judge.md 1-8절",
+   "consequence": "비용 기준을 정한 근거 수치끼리 맞지 않아 독자가 사례를 다시 확인해야 한다."
+  },
+  {
+   "where": "근거 > 자료 > 관찰자 조사",
+   "type": "mismatch",
+   "claim": "종합 문서에는 표본으로 확인한 인용이 '표현만 조금 다르고' 원문에 있었다고 적혀 있다. spec 은 이 단서를 빼서 표본 인용이 글자 그대로 일치한 것처럼 읽힌다.",
+   "file": "D:/projects/disciplined-coder/docs/superpowers/specs/2026-12-15-ask-less-report-clear-design.md",
+   "evidence": "메인 세션이 표본으로 확인한 인용은 모두 원문에 있었다.",
+   "counterpart_file": "D:/projects/disciplined-coder/docs/html-reports/2026-12-15-session-observers.html",
+   "counterpart": "표본으로 확인한 인용은 모두 표현만 조금 다르고 원문에 있었음",
+   "principle": "근거 절 출처 대조",
+   "consequence": "「」 로 묶은 spec 근거 인용이 원문과 글자 그대로 같다고 독자가 믿게 된다."
+  },
+  {
+   "where": "설계 1절 표 「REVERSIBLE 의 행동」·「세션 밖에 남는 장치」 행",
+   "type": "omission",
+   "claim": "근거 절은 '설정 변경'을 판정할 수 없는 낱말로 들고(Docker 사례), 「사용자 결정」은 1절이 각 낱말의 판정 기준을 정한다고 적는다. 그런데 Docker Desktop 시작을 빼는 문장은 「세션 밖에 남는 장치」 행에만 있다. `REVERSIBLE` 행은 '그 조항의 정의'를 그대로 쓰고, 그 조항에는 '설치된 프로그램 제거·설정 변경'이 남아 있다. 관찰 보고와 종합 문서가 좁힌 대상은 `REVERSIBLE` 의 '설정 변경'이었다.",
+   "file": "D:/projects/disciplined-coder/docs/superpowers/specs/2026-12-15-ask-less-report-clear-design.md",
+   "evidence": "| `REVERSIBLE` 의 행동 | 그 조항의 정의. 원격 삭제는 누가 만들었든 묻는다.",
+   "counterpart_file": "C:/Users/CHSHIN/AppData/Local/Temp/claude/s/380999573460/scratchpad/obs/rep_c8_fact.md",
+   "counterpart": "**(b) `REVERSIBLE` 「설치된 프로그램 제거·설정 변경」과 \"되돌릴 수 있는 수정\"** ... 이미 설치된 프로그램이나 서비스를 시작하는 행동(Docker Desktop 실행, 로컬 개발 서버 실행)은 설정 변경이 아닙니다.",
+   "principle": "spec 「사용자 결정」 첫 항목(1절이 각 낱말의 판정 기준을 정한다), agent-principles.md `REVERSIBLE`",
+   "consequence": "구현자가 표대로 옮기면 Docker Desktop 시작이 `REVERSIBLE` 의 '설정 변경'으로 계속 읽힐 수 있다. 다섯 라운드 질문 사례가 남는다."
+  },
+  {
+   "where": "설계 9절 「skills/domain-pruning/SKILL.md」 항목",
+   "type": "omission",
+   "claim": "spec 은 「절차」의 일회성 질문만 바꾸라고 적었다. 같은 스킬의 「분류」 표 일회성 행과 「판정 질문」 실패 이력 문단도 사용자에게 물으라고 지시한다. 그 두 곳은 변경 목록에 없다.",
+   "file": "D:/projects/disciplined-coder/docs/superpowers/specs/2026-12-15-ask-less-report-clear-design.md",
+   "evidence": "`skills/domain-pruning/SKILL.md`: 「절차」의 일회성 검사 질문을 2절 기준(목록 밖이면 권장안 실행과 보고)에 맞춘다.",
+   "counterpart_file": "D:/projects/disciplined-coder/skills/domain-pruning/SKILL.md",
+   "counterpart": "| 일회성 | 옛 이름·옛 절·옛 문구가 없다는 부정 조건으로 과거 변경이 되돌아가지 않는지만 보는가 | 권장안을 붙여 사용자에게 물어라. 실패한 적이 없다는 사실은 지울 근거가 아니다 |",
+   "principle": "spec 설계 2절 「스킬·도구가 요구하는 결정」",
+   "consequence": "「절차」만 고치면 같은 스킬 안에서 묻는 지시와 묻지 않는 지시가 함께 남는다. 관찰된 다섯 번의 질문이 다시 나올 수 있다."
+  },
+  {
+   "where": "설계 9절 「skills/nested-orchestration/SKILL.md」 항목",
+   "type": "omission",
+   "claim": "spec 은 이 스킬에서 3절의 전달문 형식만 고친다고 적었다. 그런데 이 스킬은 여러 곳에서 '지시의 목적이나 입력·출력을 바꾸는' 결정만 사용자에게 물으라고 한다. 설계 1절은 이 두 조건을 묻는 조건에서 빼거나 좁히고, 2절은 Claude 가 고치는 스킬의 개입 지점도 새 목록을 기준으로 삼는다고 한다. 9절 목록에는 이 개입 지점들이 없다.",
+   "file": "D:/projects/disciplined-coder/docs/superpowers/specs/2026-12-15-ask-less-report-clear-design.md",
+   "evidence": "`skills/nested-orchestration/SKILL.md`: 3절의 전달문 형식과 대조 절차.",
+   "counterpart_file": "D:/projects/disciplined-coder/skills/nested-orchestration/SKILL.md",
+   "counterpart": "마지막 칸이 '예'(범위 밖 항목에 가깝다)인 줄 중 지시의 목적이나 입력·출력을 바꾸는 줄만 사용자에게 묻고",
+   "principle": "spec 설계 1절(묻는 조건 교체)과 2절 「스킬·도구가 요구하는 결정」",
+   "consequence": "원칙은 새 목록으로 바뀌는데 이 스킬은 옛 조건 낱말로 계속 묻게 되어, 묻는 범위를 정하는 기준이 두 개가 된다."
+  },
+  {
+   "where": "검증 3 렌즈 단위 비교, 제약 첫째 항목",
+   "type": "contradiction",
+   "claim": "「제약」은 렌즈 description 변경을 「지시를 바꿀 때의 시험」으로 확인하고 채택 기준도 그 절을 따른다고 적는다. 그런데 검증 3은 같은 입력을 사례마다 3번 실행하고, 그 절과 다른 통과 기준(3회 중 2회, 대조군 20%)을 쓴다. 그 절은 같은 턴을 같은 조건으로 다시 생성하지 말고, 채택은 숨긴 턴 세트의 부호 검정으로 정한다고 한다.",
+   "file": "D:/projects/disciplined-coder/docs/superpowers/specs/2026-12-15-ask-less-report-clear-design.md",
+   "evidence": "세 사례마다 3회 실행해 2회 이상 `approach` 지적이 나오면 통과",
+   "counterpart_file": "D:/projects/disciplined-coder/CLAUDE.md",
+   "counterpart": "같은 턴을 같은 조건으로 다시 생성하지 않고 표본은 턴 수로 늘린다(2026-10-18 사용자 지시).",
+   "principle": "CLAUDE.md 「지시를 바꿀 때의 시험」",
+   "consequence": "렌즈 description 변경의 채택 판정에 어느 기준을 쓸지 문서 안에서 두 가지로 읽힌다."
+  },
+  {
+   "where": "검증 마지막 문단",
+   "type": "contradiction",
+   "claim": "저장소 CLAUDE.md 는 금액과 관계없이 시험할지를 예상 비용과 함께 먼저 제안하라고 한다. spec 은 비용을 알리기만 하고, 상한이 없고 10달러 이상일 때만 묻는다.",
+   "file": "D:/projects/disciplined-coder/docs/superpowers/specs/2026-12-15-ask-less-report-clear-design.md",
+   "evidence": "시험 비용은 턴 수를 정한 뒤 달러로 추정해 사용자에게 먼저 알린다. 상한이 없고 10달러 이상이면 실행 전에 묻는다.",
+   "counterpart_file": "D:/projects/disciplined-coder/CLAUDE.md",
+   "counterpart": "시험할지는 예상 비용과 함께 먼저 제안한다.",
+   "principle": "CLAUDE.md 「지시를 바꿀 때의 시험」",
+   "consequence": "10달러 미만 재현 시험을 사용자 제안 없이 실행하면 저장소 규칙과 다르게 진행된다."
+  },
+  {
+   "where": "후속 조건 첫 문단",
+   "type": "omission",
+   "claim": "spec 은 Stop 훅 제안에 넣을 사실로 `last_assistant_message` 수신과 이미 나간 질문을 고칠 수 없다는 점만 든다. 인용한 소유 문서에 함께 적힌 제약, 곧 도구 호출 사이의 중간 답은 받지 못한다는 사실은 빠졌다.",
+   "file": "D:/projects/disciplined-coder/docs/superpowers/specs/2026-12-15-ask-less-report-clear-design.md",
+   "evidence": "Stop 훅 입력의 `last_assistant_message` 로 마지막 답을 받을 수 있다(`skills/domain-plugin/SKILL.md`, 2026-10-20 공식 문서 확인). 차단하면 같은 턴에서 이어 쓰게 할 수 있지만 이미 나간 질문은 고칠 수 없다.",
+   "counterpart_file": "D:/projects/disciplined-coder/skills/domain-plugin/SKILL.md",
+   "counterpart": "Stop 훅이 `last_assistant_message`로 마지막 답을 받기는 하지만(2026-10-20 공식 문서 확인), 이미 출력된 답은 고칠 수 없고 도구 호출 사이의 중간 답도 받지 못한다.",
+   "principle": "skills/domain-plugin/SKILL.md 「대화 기록 파싱 Stop 훅 금지」",
+   "consequence": "후속 제안이 실제로 실행될 때 사용자가 검사 범위(중간 답 제외)를 모른 채 2026-10-20 결정을 뒤집을지 판단하게 된다."
+  }
+ ],
+ "notes": "모드: spec. 체크리스트 여덟 관점(누락, 모순, 근거 없음, 불일치, 스키마, 형식, 제약, 호환)을 항목마다 검토했다. CRITERIA 에 문서 타입 표가 없어 doc_type 은 판정하지 않았다. 파일은 모두 열렸다. 다만 obs 폴더는 rep_*.md 를 grep 으로 대조했고, 통독한 보고는 rep_c8_fact·rep_c8_effort·rep_c5_judge 일부뿐이다. chunk1~8 원문은 직접 열지 않고 관찰 보고의 인용으로 대신했다.\n\n원문 출처와 맞는 것을 확인한 항목: 「내가 제일 싫어하는건」 인용의 관찰 보고 존재 여부는 확인하지 못했다(아래 참고). 확인된 항목은 다음과 같다. 국민 돈, CFO, 뭘 올리자는거야, 아니 키지마, 릴리즈 하라고 안했는데, 바로 고치기 보다, 왜 이제와서, 리커넥트, 상시 허락, 너가 알아서 이제, 굳이 반대를, 기존에도 동일한, 짝이 무슨, 깨졌다는게, 꼭 고칠 곳, 오케이 진행해줘, 테스트런, 네온, A 맞음 B 허용, 개발팀장이 클라이언트, 대리자 원문, 하위 세션 직접 입력 원문, jsonl 대조의 실전 작동, 3시간 45분, 7회 연속, 3일간 3회, 6시간 대기, 다섯 라운드, 원인 확인 하루 지연, 일회성 질문 5회, 사용자 턴 4개와 7개, 44건, 20건 같은 분, 4. 너 말이 맞다, 아니요 개발 관행, 정확히 표현을 해달라, 다 끝났어, 120개, 16회, 1,175·854, 71~166줄, 약 30건, 10건 이상, 35건 이상, 12건 이상, 8건 이상. 원칙 인용 문장(ROLES 역할 문장, 이미 정한 결정, 한 번에 한 건만, 일시적 오류 재시도, VOCAB-PREF 의 '이 대화에서 네가 지은 약칭', EVIDENCE 의 '근거를 댄 판단'), 리마인더 셋째 줄 문구, test_docs_drift 의 '그 결정이 … 중 하나인지' 추출 방식, 217자 상한, lens-review 8,000자 상한, lens_contract 의 두 렌즈(adversarial design 모드, rebuttal), 네 렌즈 description 의 'lens-review를 Read하라', 2026-10-20 spec 「기계 검사」 92행, scripts/_replay.py·scripts/test_lens_contract.sh 의 존재도 일치했다.\n\n출처를 찾지 못해 판정하지 않은 항목은 다음과 같다. 1차 분석 수치(1,939건, 136건, 11%=172/1,598, 43%=106/244, 표본 25개, 약 50건, 렌즈 약 90건·약 20건, 중앙값 8~20건, '2달러 시험')와 「내가 제일 싫어하는건…」 인용은 1차 분석 원자료가 CRITERIA 에 없어 대조하지 못했다. 「더 작은 대안」의 출처로 적은 '2026-12-15 사용자 결정'은 호출자가 넘긴 사용자 원문 네 줄에 없다. 1차 설계 대화에서 나왔는지 확인할 수 없다. HANDOFF-frame-attack-reviewer.md 의 「틀 단계」·output-gap 등 이름은 CRITERIA 밖이라 열지 않았다. _replay.py 가 렌즈를 실행하지 못한다는 주장은 내용을 확인하지 않았다.\n\n지적으로 올리지 않은 관찰은 다음과 같다. (1) 설계 2절 「묶음 질문」(목록 안 결정 여러 건을 한 답에 묶어 묻기)과 3절 '짧은 승인은 직전 답의 마지막 질문에만 적용', 2절 '목록 작업은 예·아니요 질문 하나로 끝낸다'는 함께 적용될 때 서로 맞물리지 않을 수 있다. 문서 내부 문제라 출처 대조로 판정하지 않았다(설계 결함 렌즈 영역). (2) 2절 '요청 밖 제안은 \"제안:\" 한 줄(ANSWER-SCOPE 기준)'은 ANSWER-SCOPE 의 '사용자가 지금 행동을 바꿔야 할 때만' 조건을 문장에 싣지 않았다. '기준' 포인터로 읽을 수도 있어 올리지 않았다. (3) 「7회 연속」 사례에서 사용자는 그 사이 다른 질문을 했으므로 '답 없는 질문' 분류는 해석의 문제다. (4) rep_c7_lang 의 '영어 줄 약 250줄'은 다른 계산법(대문자 시작 줄)이라 71~166줄과 직접 비교하지 않았다."
+}

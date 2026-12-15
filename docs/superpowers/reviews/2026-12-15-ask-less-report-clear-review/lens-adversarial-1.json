@@ -1,0 +1,195 @@
+{
+ "lens": "lens-adversarial",
+ "read": [
+  "D:/projects/disciplined-coder/docs/superpowers/specs/2026-12-15-ask-less-report-clear-design.md",
+  "D:/projects/disciplined-coder/agent-principles.md",
+  "D:/projects/disciplined-coder/hooks/reply_reminder_userpromptsubmit.sh",
+  "D:/projects/disciplined-coder/hooks/stop_gates.sh",
+  "D:/projects/disciplined-coder/hooks/_stop_preamble.sh",
+  "D:/projects/disciplined-coder/agents/lens-adversarial.md",
+  "D:/projects/disciplined-coder/agents/lens-rebuttal.md",
+  "D:/projects/disciplined-coder/HANDOFF-frame-attack-reviewer.md",
+  "D:/projects/disciplined-coder/scripts/lens_contract.json",
+  "D:/projects/disciplined-coder/CLAUDE.md (system context)"
+ ],
+ "issues": [
+  {
+   "where": "설계 5절 「허락 질문 검사 (Stop 훅)」 둘째 문단(정보 질문 제외 규칙)",
+   "type": "contradiction",
+   "claim": "근거 절이 사용자가 가장 싫어한다고 인용한 형태는 '~하시겠습니까?'인데, Stop 훅은 '습니까?'를 정보 질문으로 보고 검사에서 뺀다. 근거 수치(11%→43%)도 '~까요?'와 '~습니까?'를 함께 셌다. 훅은 사용자가 지적한 바로 그 형태를 통과시키고, Claude 가 '진행하시겠습니까?'로 바꾸기만 하면 검사를 피한다.",
+   "file": "docs/superpowers/specs/2026-12-15-ask-less-report-clear-design.md",
+   "evidence": "`습니까?`·`인가요?`·`있나요?` 같은 정보 질문은 검사하지 않는다.",
+   "counterpart_file": "docs/superpowers/specs/2026-12-15-ask-less-report-clear-design.md",
+   "counterpart": "그렇게 하면 해결이 됩니다. 그렇게 하시겠습니까? 하고 질문하는거야",
+   "principle": "spec 「근거」 실행 전 확인 질문, 「목표」 첫 항목",
+   "consequence": "선택한 접근(문구와 기계 검사)의 기계 검사가 사용자가 지적한 질문 형태를 잡지 못한다."
+  },
+  {
+   "where": "설계 5절 첫 문단(검사 대상 `까요?` 끝)과 「실패 조건」 셋째 항목",
+   "type": "failure-mode",
+   "claim": "한국어의 선호·선택 질문도 대개 '까요?'로 끝난다('어느 이름으로 할까요?', 'A안과 B안 중 어느 쪽으로 갈까요?'). 이런 문단에는 목록 낱말이 없으므로 훅이 턴을 차단하고 '알리고 진행하라'고 지시한다. spec 스스로 실패로 정한 상황(목적·선호를 묻는 정보 질문까지 막는다)이 이 규칙에서 바로 생긴다. 검증 1의 픽스처도 '정보 질문 통과'만 보므로 '까요?'로 끝나는 선호 질문 픽스처가 없으면 이 오탐이 드러나지 않는다.",
+   "file": "docs/superpowers/specs/2026-12-15-ask-less-report-clear-design.md",
+   "evidence": "마지막 어시스턴트 답의 마지막 문단이 허락을 구하는 질문(\"~할까요?\", \"~드릴까요?\", \"~진행할까요?\" 같은 `까요?` 끝)으로 끝나고, 그 문단에 1번 목록의 작업 낱말(push·배포·운영 DB·삭제·전송·메일·게시·업로드·릴리즈·핵심 메시지·달러)이 없으면 턴 종료를 한 번 차단한다.",
+   "counterpart_file": "docs/superpowers/specs/2026-12-15-ask-less-report-clear-design.md",
+   "counterpart": "사용자에게 목적·선호를 묻는 정보 질문(작업 시작의 범위 질문, 설계 대화의 질문)까지 막는다.",
+   "principle": "spec 「실패 조건」",
+   "consequence": "설계 대화에서 선호를 묻는 질문을 하면 차단되고, Claude 가 사용자 대신 선호를 정해 진행하게 된다."
+  },
+  {
+   "where": "설계 1절 목록과 5절 작업 낱말 목록",
+   "type": "contradiction",
+   "claim": "새 묻는 목록과 훅 낱말 목록에는 REVERSIBLE 이 지시 없이 금지한 행동 일부가 빠졌다. 커밋하지 않은 변경을 버리는 git 명령, 로컬 파일 덮어쓰기, 사용자가 열어 둔 문서 수정, 설치된 프로그램 제거·설정 변경, 공용 폴더 덮어쓰기가 그 예다. 'reset 으로 변경을 버릴까요?'나 '설정을 바꿀까요?'에는 목록 낱말이 없으므로 훅이 차단하고 '알리고 진행하라'고 지시한다. 그 지시를 따르면 REVERSIBLE 행동이 지시 없이 실행된다. spec 「제약」은 REVERSIBLE 의 최우선 지위를 유지한다고 적었다.",
+   "file": "docs/superpowers/specs/2026-12-15-ask-less-report-clear-design.md",
+   "evidence": "차단 사유는 \"목록 밖의 작업이면 무엇을 진행하는지 알리고 진행하라. 목록의 작업이면 그 작업 이름을 질문에 적어라\"이다.",
+   "counterpart_file": "agent-principles.md",
+   "counterpart": "git에 올리지 않은 로컬 파일 삭제·덮어쓰기(이 대화에서 네가 만든 뒤 사용자가 고치지 않은 파일 제외), 커밋하지 않은 변경을 버리는 git 명령, 사용자가 열어 둔 문서 수정, 설치된 프로그램 제거·설정 변경이다.",
+   "principle": "spec 「제약」 'REVERSIBLE·OTHER-SESSIONS 의 최우선 지위는 바꾸지 않는다', agent-principles.md REVERSIBLE",
+   "consequence": "훅의 차단 문구가 최우선 조항과 반대 방향을 지시하는 경로가 생긴다."
+  },
+  {
+   "where": "설계 1절 목록 문장(묻는 대상의 이름)",
+   "type": "drift",
+   "claim": "같은 보호 대상을 원칙 안에서 두 이름으로 쓰게 된다. ROLES 의 새 목록은 '운영 DB 쓰기'와 '남이 만든 파일과 브랜치 삭제'이고, REVERSIBLE 은 '사내 DB 삭제·덮어쓰기'와 'git에 올리지 않은 로컬 파일 삭제·덮어쓰기(네가 만든 파일 제외)'다. 훅 낱말에는 두 목록 어디에도 없는 '릴리즈'가 있다. 범위가 다른 목록 세 개가 같은 판단('실행 전에 묻는다')을 맡는다.",
+   "file": "docs/superpowers/specs/2026-12-15-ask-less-report-clear-design.md",
+   "evidence": "push·배포·운영 DB 쓰기·외부 전송·남이 만든 파일과 브랜치 삭제·전달 문서의 핵심 메시지 변경·1회 10달러 이상의 실행",
+   "counterpart_file": "agent-principles.md",
+   "counterpart": "push, 외부 전송, 원격·공용 폴더·사내 DB 삭제·덮어쓰기, git에 올리지 않은 로컬 파일 삭제·덮어쓰기",
+   "principle": "CLAUDE.md 「퇴고 기준」 범위의 정확성",
+   "consequence": "어느 목록이 묻는 범위를 정하는지 모델이 매번 추론해야 하고, 판정 가능성이 떨어진다."
+  },
+  {
+   "where": "설계 5절 '`hooks/stop_gates.sh` 에 검사를 하나 넣는다'",
+   "type": "failure-mode",
+   "claim": "stop_gates.sh 는 검사 전에 stop_enter_repo 를 실행한다. 이 함수는 git 이 없거나 cwd 가 git 저장소가 아니면 바로 exit 0 한다. 원칙은 모든 프로젝트 세션에 실리지만, 허락 질문 검사를 이 스크립트에 넣으면 git 저장소가 아닌 작업 폴더에서는 실행되지 않는다(예: 인계 문서의 사례 세션 `C:\\Users\\CHSHIN\\개인투자`). spec 은 검사 위치만 정했고, 저장소 진입 전에 검사를 실행한다는 조건을 두지 않았다.",
+   "file": "docs/superpowers/specs/2026-12-15-ask-less-report-clear-design.md",
+   "evidence": "`hooks/stop_gates.sh` 에 검사를 하나 넣는다.",
+   "counterpart_file": "hooks/_stop_preamble.sh",
+   "counterpart": "case \"$gitout\" in *'not a git repository'*|*'must be run in a work tree'*) exit 0 ;; esac",
+   "principle": "spec 「목표」 첫 항목",
+   "consequence": "비 git 폴더 세션에서는 기계 검사가 없어 '문구만 고침' 접근과 같아진다. spec 은 '문구만 고침'을 효과를 기대하기 어렵다고 기각했다."
+  },
+  {
+   "where": "설계 1절 둘째 문단 마지막 문장",
+   "type": "contradiction",
+   "claim": "사용자 결정은 목록 밖 작업을 '한 줄 알리고 진행'하는 것이다. 이 결정은 사용자가 Claude 의 '실행하고 보고' 제안을 고쳐 알림을 요구해서 나왔다. 그런데 설계 1절은 이미 맡긴 범위의 다음 단계는 알리지 않아도 된다는 예외를 새로 넣었다.",
+   "file": "docs/superpowers/specs/2026-12-15-ask-less-report-clear-design.md",
+   "evidence": "이미 맡긴 범위의 다음 단계는 알리지 않고 진행해도 된다.",
+   "counterpart_file": "docs/superpowers/specs/2026-12-15-ask-less-report-clear-design.md",
+   "counterpart": "\"이제 ○○를 진행하겠습니다\"처럼 무엇을 하는지 한 줄 알리고, 답을 기다리지 않고 진행한다. 알리는 문장은 질문형으로 끝내지 않는다(2026-12-15 사용자: \"사용자에게 어떤 작업을 진행하겠다 정도는 알리는게 맞지 않나 싶다\").",
+   "principle": "spec 「사용자 결정」 그 밖의 작업",
+   "consequence": "사용자가 명시한 알림 요구가 원칙 문장에서 범위 예외로 줄어든다."
+  },
+  {
+   "where": "설계 1절 첫 문단('입력·출력의 정의' 제거)",
+   "type": "contradiction",
+   "claim": "묻는 조건에서 '입력·출력의 정의'와 '가치 판단'을 빼지만, 같은 ROLES 첫 문장은 여전히 사용자를 '무엇을 왜 할지·입출력·밖으로 나가는 행동을 정하는' 사람으로 규정한다. 설계는 이 역할 문장을 고칠지 정하지 않았다. 고치지 않으면 한 조항 안에서 입출력을 누가 정하는지가 상충한다.",
+   "file": "docs/superpowers/specs/2026-12-15-ask-less-report-clear-design.md",
+   "evidence": "\"입력·출력의 정의\", \"가치 판단\"처럼 Claude 가 넓게 해석한 조건은 목록에서 뺀다.",
+   "counterpart_file": "agent-principles.md",
+   "counterpart": "사용자는 무엇을 왜 할지·입출력·밖으로 나가는 행동을 정하고 방향이 틀릴 때만 교정하는 업무 지시자",
+   "principle": "CLAUDE.md 「퇴고 기준」 범위의 정확성·한 조항 한 관심사",
+   "consequence": "변경 뒤 ROLES 안에서 입출력 결정 주체를 두고 문장 두 개가 서로 다른 지시를 낸다."
+  },
+  {
+   "where": "설계 2절 첫 문장(위임을 대화 끝까지 유지)",
+   "type": "gap",
+   "claim": "선언한 규칙의 적용 범위가 비어 있다. '권장안대로', '상시 허락' 같은 위임이 대화 끝까지 유지될 때, 그 위임이 묻는 목록의 작업(push·배포·외부 전송)까지 덮는지 정하지 않았다. REVERSIBLE 은 대상을 지정한 위임에서도 push·외부 전송은 따로 지시받으라고 한다. 실패 조건은 목록 작업을 묻지 않고 실행하는 상황을 실패로 본다.",
+   "file": "docs/superpowers/specs/2026-12-15-ask-less-report-clear-design.md",
+   "evidence": "사용자가 맡긴 범위(\"권장안대로\", \"멈추지 말고\", \"상시 허락\", 대상을 지정한 위임)가 대화 끝까지 유지된다고 쓴다.",
+   "counterpart_file": "agent-principles.md",
+   "counterpart": "대상(폴더·DB·브랜치)을 지정해 맡겼으면 그 안의 다른 작업은 묻지 말고 하되, push·외부 전송은 그때도 지시받았을 때만 하라.",
+   "principle": "spec 「실패 조건」 첫 항목, REVERSIBLE",
+   "consequence": "'상시 허락' 뒤의 push 를 다시 물을지 구현자와 실행 세션이 각자 해석하게 된다."
+  },
+  {
+   "where": "설계 2절 둘째 문장(관제 전달을 이 대화의 지시로 봄)",
+   "type": "contradiction",
+   "claim": "비목표는 하네스 규칙('에이전트 메시지는 동의가 아니다')을 우회하는 장치를 제외한다. 그런데 2절은 관제(에이전트)의 전달을 REVERSIBLE 의 '이 대화의 지시'로 보라는 원칙 문장을 넣는다. 이 문장은 에이전트 메시지를 동의로 취급하라는 지시다. 시험으로 하네스 수용 여부를 확인한다고 했지만, 수용되더라도 비목표로 정한 우회에 해당한다.",
+   "file": "docs/superpowers/specs/2026-12-15-ask-less-report-clear-design.md",
+   "evidence": "하위 세션의 첫 사용자 지시문에 사용자가 관제 위임을 적었으면 그 범위 안의 관제 전달을 이 대화의 지시로 본다는 한 문장을 둔다.",
+   "counterpart_file": "docs/superpowers/specs/2026-12-15-ask-less-report-clear-design.md",
+   "counterpart": "하네스 규칙(\"에이전트 메시지는 동의가 아니다\")을 우회하는 장치.",
+   "principle": "spec 「비목표」",
+   "consequence": "같은 spec 안에서 관제 위임을 넣는 결정과 우회를 배제하는 결정이 상충한다."
+  },
+  {
+   "where": "설계 7절 첫 문단 '아래 세 가지를 점검한다'와 마지막 문단",
+   "type": "contradiction",
+   "claim": "7절은 두 렌즈에 공통으로 점검 세 가지를 둔다고 쓰고, 마지막 문단에서는 already-reflected 를 반박 렌즈에만 둔다고 쓴다. 반박 렌즈의 점검이 세 개인지 네 개인지, 그 점검의 상태 기록과 '점검마다 한 건' 상한이 already-reflected 에도 적용되는지 문서 안에서 정해지지 않는다.",
+   "file": "docs/superpowers/specs/2026-12-15-ask-less-report-clear-design.md",
+   "evidence": "인계 문서의 `already-reflected`(이미 현재 값에 반영됐는가)는 투자 판단 대상에서만 의미가 있어 반박 렌즈에만 둔다.",
+   "counterpart_file": "docs/superpowers/specs/2026-12-15-ask-less-report-clear-design.md",
+   "counterpart": "대상에서 목표(사용자가 원한 결과)와 산출물(설계·답이 실제로 내놓는 것), 기준선(대상이 비교한 대상), 공통 전제를 읽고 아래 세 가지를 점검한다.",
+   "principle": "lens-adversarial 체크리스트 모순",
+   "consequence": "반박 렌즈 정의의 실제 문장을 쓰는 구현자가 점검 수를 임의로 정하게 된다."
+  },
+  {
+   "where": "설계 7절 둘째 문단 '지적은 기존 지적 형식으로 내고'",
+   "type": "gap",
+   "claim": "접근 공격 지적의 `type` 값을 정하지 않았다. lens_contract.json 은 렌즈마다 type 열거를 고정한다(반박 렌즈 네 개, 설계 결함 렌즈 여덟 개). '목표와 산출물'이나 '전제 반전' 지적을 어느 type 으로 낼지 정해지지 않았다. spec 「제약」은 칸을 늘리면 계약 파일을 고치라고만 적었다.",
+   "file": "docs/superpowers/specs/2026-12-15-ask-less-report-clear-design.md",
+   "evidence": "점검마다 결과를 `issue`·`clear`·`n/a`·`unverified` 중 하나로 `notes` 에 남긴다. 지적은 기존 지적 형식으로 내고",
+   "counterpart_file": "scripts/lens_contract.json",
+   "counterpart": "\"lens-rebuttal\":          { \"modes\": [\"claim\"], \"types\": [\"counter-evidence\", \"weak-premise\", \"alternative-explanation\", \"missing-comparison\"]",
+   "principle": "spec 「제약」 렌즈 출력 계약",
+   "consequence": "호출자가 접근 수준 지적을 세부 지적과 구분할 수 없고, 검증 3의 '접근 수준 지적이 나오는지' 판정 기준이 없다."
+  },
+  {
+   "where": "설계 7절 '점검마다 지적은 한 건까지다'와 「실패 조건」 넷째 항목",
+   "type": "risk",
+   "claim": "접근 공격 단계는 기존 체크리스트에 더해 실행되므로 렌즈 한 번에 최대 세 건(반박 렌즈는 네 건)이 늘어난다. 근거 절의 렌즈별 지적 수 중앙값은 이미 8~20건이다. 이를 상쇄하는 장치(지적 선별·건수 상한)는 비목표로 뺐다. 검증 3은 잡음 대조군의 지적 수만 보고, 접근 문제가 있는 대상의 총 지적 수 변화는 보지 않는다.",
+   "file": "docs/superpowers/specs/2026-12-15-ask-less-report-clear-design.md",
+   "evidence": "점검마다 지적은 한 건까지다. 지적 수가 늘어 사용자 부담이 커지지 않게 하기 위해서다.",
+   "counterpart_file": "docs/superpowers/specs/2026-12-15-ask-less-report-clear-design.md",
+   "counterpart": "렌즈 지적 수가 늘어 사용자 검토 부담이 커진다.",
+   "principle": "spec 「실패 조건」",
+   "consequence": "spec 스스로 정한 실패 조건을 검증 절차가 측정하지 않는다."
+  },
+  {
+   "where": "「검증」 2항과 「접근」 표 둘째 행 판단 칸",
+   "type": "gap",
+   "claim": "선택한 접근의 핵심은 Stop 훅이 차단해 답을 다시 쓰게 하는 장치이고, 접근 표는 오탐 위험을 재현 시험으로 확인한다고 적었다. 그러나 재현 시험은 답을 한 번씩 만들어 비교하는 절차이고, 검증 2는 훅 차단 뒤 다시 쓴 답을 표본에 넣는 방법을 정하지 않았다. 재현 도구가 Stop 훅을 실행하는지도 spec 에 근거가 없다(이 렌즈는 `scripts/_replay.py` 를 열지 않아 확인하지 못했다).",
+   "file": "docs/superpowers/specs/2026-12-15-ask-less-report-clear-design.md",
+   "evidence": "지시가 지켜지지 않을 때 다시 쓰게 하는 장치가 생긴다. 오탐 위험은 재현 시험으로 확인한다",
+   "counterpart_file": "CLAUDE.md",
+   "counterpart": "재현 시험은 실제 세션을 사용자 메시지 직전까지 재개해 현행과 변경안으로 답을 한 번씩 만들고",
+   "principle": "CLAUDE.md 「지시를 바꿀 때의 시험」",
+   "consequence": "채택 판정에 쓰는 비교에 훅 효과가 빠질 수 있어, 문구만 고친 조건과 구분되지 않는다."
+  },
+  {
+   "where": "「구현자에게 남긴 사항」 둘째 항목과 「접근」 표 선택 행",
+   "type": "risk",
+   "claim": "선택한 접근은 Stop 훅이 마지막 답을 읽을 수 있어야 성립한다. spec 과 인계 문서 모두 그 방법을 확인하지 못했다. transcript_path 의 JSONL 을 읽어야 한다면 jq 없이 bash 로 마지막 어시스턴트 문단을 뽑아야 한다(stop_gates.sh 는 jq 비의존이다). 접근을 고르기 전에 이 전제를 확인하지 않았고, 불가능할 때의 대안도 없다.",
+   "file": "docs/superpowers/specs/2026-12-15-ask-less-report-clear-design.md",
+   "evidence": "Stop 훅이 마지막 답을 읽는 방법(훅 입력에 마지막 답 칸이 있는지, `transcript_path` 를 읽어야 하는지). 확인하지 못했다.",
+   "counterpart_file": "hooks/stop_gates.sh",
+   "counterpart": "# jq 비의존. git 이 없거나 저장소가 아니면 FAIL-OPEN(작업불능 방지 — 알려진 한계).",
+   "principle": "agent-principles.md EVIDENCE '동작하지 않는 장치는 된다고 말하지 말고 먼저 알려라'",
+   "consequence": "접근 선택의 근거인 기계 검사가 구현 가능한지 모르는 상태로 설계가 확정된다."
+  },
+  {
+   "where": "설계 8절 셋째 항목(인계 문서와 폴더 삭제)",
+   "type": "irreversible",
+   "claim": "인계 문서와 폴더는 git 에 올리지 않은 상태다(커밋하지 않았다고 인계 문서가 밝힘). 비목표는 발동 관문·처분 코드·기록 검사 스크립트를 '효과를 확인한 뒤 판단한다'고 미뤘다. 그런데 8절은 구현 병합 때 그 판단의 원자료(노드 제안서 4건, check_frame_record.py 본문, 시니어 평가)를 지운다. 미룬 결정의 근거를 복구할 수 없게 된다.",
+   "file": "docs/superpowers/specs/2026-12-15-ask-less-report-clear-design.md",
+   "evidence": "인계 문서 `HANDOFF-frame-attack-reviewer.md` 와 같은 이름의 폴더는 이 설계가 소비하므로, 구현이 병합되면 지운다.",
+   "counterpart_file": "docs/superpowers/specs/2026-12-15-ask-less-report-clear-design.md",
+   "counterpart": "이번 목적(접근 지적이 나오게 하기)은 렌즈 정의의 단계만으로 시험할 수 있고, 나머지는 그 효과를 확인한 뒤 판단한다.",
+   "principle": "agent-principles.md REVERSIBLE(git에 올리지 않은 로컬 파일 삭제)",
+   "consequence": "보류한 장치를 다시 검토할 때 인계 문서 「원자료」에 적힌 node1.md~node4.md·evaluation.md 가 남아 있지 않다."
+  },
+  {
+   "where": "「검증」 3항 마지막 문장과 「설계」 1~3절·6~7절의 묶음",
+   "type": "scope",
+   "claim": "원칙·리마인더·Stop 훅 변경(1~5절)과 렌즈 정의 변경(6~7절)은 검증 경로가 다르다. 렌즈 쪽은 비용을 추정하지 못한 새 실행 경로를 만들어야 시험할 수 있다. 한 plan 으로 묶으면 원칙 쪽 구현과 채택이 렌즈 실행 경로 구축에 묶이고, 인계 문서의 미확인 비용이 전체 일정에 들어온다. 둘로 나누면 이 의존이 사라진다.",
+   "file": "docs/superpowers/specs/2026-12-15-ask-less-report-clear-design.md",
+   "evidence": "재현 시험 도구(`scripts/_replay.py`)는 렌즈를 실행하지 못하므로 실행 경로를 새로 만든다.",
+   "counterpart_file": "HANDOFF-frame-attack-reviewer.md",
+   "counterpart": "실행 경로를 새로 만들어야 하고 비용은 추정하지 못했다.",
+   "principle": "lens-adversarial 체크리스트 스코프",
+   "consequence": "서로 독립인 원칙 변경과 렌즈 변경이 한 구현 계획의 같은 완료 조건에 묶인다."
+  }
+ ],
+ "notes": "모드: MODE: design 으로 받음. 검토 관점: 실패 모드(Stop 훅 정규식의 미탐·오탐, 비 git 폴더 FAIL-OPEN, 차단 문구가 REVERSIBLE 행동을 유도하는 경로), 과설계(새 장치는 훅 검사 하나와 렌즈 단계 하나이며 인계 조합안을 이미 줄였으므로 과설계 지적은 없음. domain-plugin 「훅과 상시 지시의 과잉」은 CRITERIA 와 대상에 이름이 없어 열지 않았음), 비가역(인계 원자료 삭제), 위험(지적 수 증가, 마지막 답 읽기 방법 미확인), 모순(사용자 결정·REVERSIBLE·ROLES 역할 문장·비목표와의 상충), 공백(위임 범위, 접근 지적 type, 재현 시험의 훅 반영), 드리프트(묻는 목록 세 개), 스코프(원칙·훅과 렌즈의 분할). 짝 plan 이 없어 'spec 요구→plan 작업' 공백은 판정하지 않았다. 확인하지 못한 사항: scripts/_replay.py 가 Stop 훅을 실행하는지는 열지 않아 확인하지 못했다(인계 문서 96줄의 'Read·Grep·Glob 만 준다'만 근거). 리마인더 셋째 줄을 217자 안에서 새 목록과 '알리고 진행하라'로 바꿀 수 있는지는 문장이 없어 판정하지 않았다. 7절 접근 공격을 이 대상에 시험 적용한 결과: 목표와 산출물은 clear(세 반복마다 대응 절이 있음). 더 작은 대안은 issue 후보였다. 1번 반복은 리마인더 셋째 줄 목록 교체만으로 시험할 수 있는데, spec 은 '문구만 고침'을 리마인더가 같은 방향인데도 질문이 늘었다는 근거로 기각했다. 그러나 근거 절은 원인을 '묻는 조건의 범위'로 진단했으므로 범위를 좁힌 문구는 시험하지 않은 대안이다. 다만 현행 계약에 이 점검의 type 이 없어 지적 목록에는 올리지 않았다. 전제 반전은 unverified다. 12-11 이후 43% 중 목록 안 질문의 비율을 spec 이 분리하지 않아('전부 잘못된 질문은 아니다'), 그 비율이 높으면 훅의 기대 효과가 작아진다.",
+ "target": "docs/superpowers/specs/2026-12-15-ask-less-report-clear-design.md"
+}

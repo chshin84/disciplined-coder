@@ -1,0 +1,80 @@
+{
+ "lens": "lens-grounding",
+ "read": [
+  "D:/projects/disciplined-coder/docs/superpowers/specs/2026-12-15-ask-less-report-clear-design.md",
+  "D:/projects/disciplined-coder/agent-principles.md",
+  "D:/projects/disciplined-coder/hooks/reply_reminder_userpromptsubmit.sh",
+  "D:/projects/disciplined-coder/hooks/stop_gates.sh (1-40)",
+  "D:/projects/disciplined-coder/agents/lens-adversarial.md",
+  "D:/projects/disciplined-coder/agents/lens-rebuttal.md",
+  "D:/projects/disciplined-coder/agents/*.md (description 줄 grep)",
+  "D:/projects/disciplined-coder/HANDOFF-frame-attack-reviewer.md",
+  "D:/projects/disciplined-coder/CLAUDE.md (세션 컨텍스트로 받음)",
+  "D:/projects/disciplined-coder/scripts/lens_contract.json",
+  "D:/projects/disciplined-coder/scripts/test_docs_drift.sh (grep, 620-689)",
+  "D:/projects/disciplined-coder/scripts/test_lens_contract.sh (존재 확인)",
+  "D:/projects/disciplined-coder/scripts/_replay.py (존재 확인)",
+  "C:/Users/CHSHIN/AppData/Local/Temp/claude/s/380999573460/scratchpad/users_1.md (grep)",
+  "C:/Users/CHSHIN/AppData/Local/Temp/claude/s/380999573460/scratchpad/users_2.md (grep)",
+  "C:/Users/CHSHIN/AppData/Local/Temp/claude/s/380999573460/scratchpad/users_3.md (grep, 1905-1930, 3535-3562, 5115-5142, 6430-6457, 9095-9120)"
+ ],
+ "issues": [
+  {
+   "where": "설계 5. 허락 질문 검사 (Stop 훅), 둘째 문단",
+   "type": "contradiction",
+   "claim": "spec 은 `습니까?` 끝을 정보 질문으로 보고 검사하지 않는다고 한다. 그런데 spec 이 근거로 인용한 사용자의 12-11 지적에서 사용자가 가장 싫다고 한 허락 질문은 `하시겠습니까?` 로 끝난다. spec 의 근거 절도 확인 질문 비율을 계산할 때 `~습니까?` 끝을 확인 질문으로 셌다. 설계한 검사는 사용자가 지목한 질문 형태를 통과시킨다.",
+   "file": "docs/superpowers/specs/2026-12-15-ask-less-report-clear-design.md",
+   "evidence": "`습니까?`·`인가요?`·`있나요?` 같은 정보 질문은 검사하지 않는다.",
+   "counterpart_file": "C:/Users/CHSHIN/AppData/Local/Temp/claude/s/380999573460/scratchpad/users_3.md",
+   "counterpart": "ㅇㅇ 내가 제일 싫어하는건, 문제가 있고, 그 해결책이 있고 그렇게 하면 해결이 됩니다. 그렇게 하시겠습니까? 하고 질문하는거야. 이게 심각한 승인의 결과라면 이해하겠는데 그것도 아냐..",
+   "principle": "출처(사용자 발언 users_3.md 6286줄)와 spec 근거 절 「실행 전 확인 질문」의 \"~까요?\"·\"~습니까?\" 집계 기준",
+   "consequence": "설계대로 구현하면 '그렇게 하시겠습니까?' 형태의 목록 밖 허락 질문은 Stop 훅을 통과한다. 이 형태가 남으면 spec 의 첫째 목표인 목록 밖 허락 질문 감소를 이 검사로 달성하지 못한다."
+  },
+  {
+   "where": "설계 7. 접근 공격 단계, 마지막 문단",
+   "type": "contradiction",
+   "claim": "사용자가 승인한 접근 공격 단계는 목표와 산출물, 더 작은 대안, 전제 반전 세 가지 점검이다. 그런데 spec 은 인계 문서의 `already-reflected` 를 '반박 렌즈에만 둔다'고 적어, 승인 범위 밖의 네 번째 점검을 반박 렌즈에 둔다. 같은 절 첫 문단의 점검 목록에도 이 항목이 없다.",
+   "file": "docs/superpowers/specs/2026-12-15-ask-less-report-clear-design.md",
+   "evidence": "인계 문서의 `already-reflected`(이미 현재 값에 반영됐는가)는 투자 판단 대상에서만 의미가 있어 반박 렌즈에만 둔다.",
+   "counterpart_file": "conversation",
+   "counterpart": "렌즈 입력 점검·접근 공격 단계(목표와 산출물, 더 작은 대안, 전제 반전)",
+   "principle": "호출자가 넘긴 2026-12-15 사용자 결정 대화(Claude 정리 뒤 사용자 \"응 그대로 진행해\")",
+   "consequence": "반박 렌즈에 네 번째 점검을 둘지 말지가 spec 안에서 정해지지 않았다. 구현자가 7절 첫 문단(세 점검)과 마지막 문단(already-reflected 를 반박 렌즈에 둔다) 중 하나를 골라야 한다."
+  },
+  {
+   "where": "설계 7. 접근 공격 단계, 마지막 문단 첫 문장",
+   "type": "unsupported",
+   "claim": "spec 은 이 단계를 인계 문서 「틀 단계」를 '줄인 형태'라고 적는다. 하지만 인계 문서의 틀 점검 네 가지(output-gap, already-reflected, premise-inversion, unit-mismatch)에는 「더 작은 대안」이 없다. 따라서 이 단계는 인계 문서를 줄이기만 한 형태가 아니고 새 점검을 하나 추가했다. 「더 작은 대안」의 출처는 인계 문서가 아니라 12-15 사용자 결정이다.",
+   "file": "docs/superpowers/specs/2026-12-15-ask-less-report-clear-design.md",
+   "evidence": "이 단계는 인계 문서(`HANDOFF-frame-attack-reviewer.md`)의 「틀 단계」를 줄인 형태다.",
+   "counterpart_file": "D:/projects/disciplined-coder/HANDOFF-frame-attack-reviewer.md",
+   "counterpart": "`output-gap`(차별점과 산출물 대조), `already-reflected`(이미 현재 값에 반영), `premise-inversion`(선택·상위 항목이 바뀌는 전제 반전만), `unit-mismatch`(분석 단위·후보군). 대상이 이미 다룬 내용은 지적하지 않는다",
+   "principle": "HANDOFF-frame-attack-reviewer.md 「권장 조합안」 표의 틀 점검 행",
+   "consequence": "「더 작은 대안」 점검은 인계 문서의 탁상 추적(93.3점)으로 평가받지 않았다. 그런데 이 문장은 그 점검도 인계 문서에서 이어받은 것처럼 읽힌다."
+  },
+  {
+   "where": "근거 「결론과 완료가 묻힌 보고」 마지막 문장",
+   "type": "mismatch",
+   "claim": "spec 이 큰따옴표로 인용한 `EVIDENCE` 문구가 원칙 원문과 다르다. 원문의 '밝히며', '한 줄' 이 인용에서는 '밝히고' 로 바뀌었고 '한 줄' 이 빠졌다.",
+   "file": "docs/superpowers/specs/2026-12-15-ask-less-report-clear-design.md",
+   "evidence": "`EVIDENCE` 의 \"확인하지 못했다고 밝히고 확인 방법을 붙여라\"는 판정 앞에 단서 문단을 늘렸다.",
+   "counterpart_file": "D:/projects/disciplined-coder/agent-principles.md",
+   "counterpart": "확인하지 못한 내용은 사실처럼 쓰지 말고 확인하지 못했다고 밝히며 확인 방법을 한 줄 붙여라.",
+   "principle": "agent-principles.md `EVIDENCE` 조항 원문",
+   "consequence": "원문에는 확인 방법을 한 줄로 제한하는 문구가 있다. 이 문구가 빠진 인용을 근거로 쓰면 '단서 문단을 늘렸다'는 원인 진단이 조항 원문의 '한 줄' 제한과 대조되지 않은 채 남는다."
+  },
+  {
+   "where": "비목표 셋째 항목과 설계 8. 저장소 문서 셋째 항목",
+   "type": "omission",
+   "claim": "spec 은 인계 문서 조합안에서 판단 답 발동 관문, 틀 지적 처분 코드, check_frame_record.py 세 장치만 제외한다고 적는다. 그러나 입력 계약(`ORIGIN`·`UPSTREAM`), 점검 상태를 담는 필수 칸 `frame.probes`(spec 은 notes 에 기록한다), `consequence` 세 칸 형식, `lens_contract.json` 의 계약 선언(`frame_probes`·`input_check`)은 채택하지도 않았고 제외 목록에도 없다. 그런데도 spec 은 인계 문서를 '이 설계가 소비'한다며 병합 뒤 지운다고 한다.",
+   "file": "docs/superpowers/specs/2026-12-15-ask-less-report-clear-design.md",
+   "evidence": "인계 문서 조합안 중 판단 답 발동 관문(Stop 훅 상태 줄), 틀 지적 처분 코드, 기록 검사 스크립트 `check_frame_record.py`.",
+   "counterpart_file": "D:/projects/disciplined-coder/HANDOFF-frame-attack-reviewer.md",
+   "counterpart": "| 입력 계약 | 입력에 `ORIGIN`(대상을 요청한 사용자 메시지부터의 원문)과 `UPSTREAM`(대상이 전제로 이어받은 선행 산출물 파일)을 둔다. 빠지면 렌즈가 `input_check.missing` 에 적고 실행은 계속한다 | 1 | 입력 스키마 `required`, 리소스를 원본으로 전달 |",
+   "principle": "HANDOFF-frame-attack-reviewer.md 「권장 조합안」 표(입력 계약·점검 상태·틀 지적 최소 요소·계약 선언 행)",
+   "consequence": "네 장치를 채택할지 제외할지 기록이 없다. 그 상태로 설계 8절대로 인계 문서와 폴더를 지우면 '효과를 확인한 뒤 판단한다'고 한 후속 판단에 쓸 원자료(node1~4.md, evaluation.md)도 함께 사라진다."
+  }
+ ],
+ "notes": "검토 관점: 누락, 모순, 근거 없음, 불일치, 스키마, 형식, 제약, 호환 여덟 가지를 모두 검토했다. 타입 표를 받지 않아 doc_type 칸은 넣지 않았다. 모든 CRITERIA 파일을 열었다. 다만 stop_gates.sh 는 1-40줄만 읽었고, test_docs_drift.sh 와 users_1~3.md 는 grep 과 일부 구간만 읽었다. 비율 수치(11%, 43%)는 지시대로 대조하지 않았다.\n\n일치를 확인한 사실 주장은 다음과 같다. 리마인더 셋째 줄 문구와 '세 줄' 근거(머리 주석 14줄)가 원문과 같다. 머리 주석에 현행 217자 문구가 적혀 있고, test_docs_drift.sh 666줄도 217자 상한을 검사한다. `ROLES` 의 다섯 조건과 인용문 '이미 정한 결정은 다시 묻지 말고', '물을 때는 결론·권장안을 첫머리에' 가 원문과 같다. `ANSWER-SCOPE` 인용 '지시면 실행하고 결과를 한두 문장으로 알리되' 와 '질문이면 첫 문장에 결론' 도 원문과 같다. `REVERSIBLE` 인용 '사용자가 이 대화에서 지시했을 때만' 과 외부 전송 정의도 원문과 같다. 렌즈 네 개(adversarial, grounding, readability, rebuttal)의 description 에 모두 '실행 전에 `lens-review`를 Read하라' 가 있다. stop_gates.sh 머리 주석에 루프가드 `stop_hook_active` 가 있다. test_docs_drift.sh 는 lens-review 본문 8,000자 상한(38줄)과 리마인더 셋째 줄의 묻는 조건을 원칙과 대조하는 검사(655-661줄)를 둔다. scripts/test_lens_contract.sh 와 scripts/_replay.py 가 있고, _replay.py 가 렌즈를 실행하지 못한다는 내용은 인계 문서 96줄과 같다. 인계 문서의 틀 표 항목, 점검 상태 네 값(issue·clear·n/a·unverified), '점검마다 1건', 판단 답 관문·처분 코드·check_frame_record.py 의 이름도 인계 문서와 같다. 근거·사례 절의 사용자 인용 17개는 users_1~3.md 에서 모두 원문으로 찾았다. 그중 직전 답 '수집 결과 묶음 형식 초안부터 만들어 드릴까요?'(users_3 1927줄), 릴리즈를 며칠 미루자고 권한 직후의 '그냥 지금 해도 되지 않니'(users_3 9116-9120줄), PPT 핵심 목표를 고친 뒤의 '바로 고치기 보다'(users_3 5129-5142줄)는 앞뒤 맥락까지 spec 서술과 맞았다. 사용자 결정 절은 호출자가 넘긴 12-15 대화와 맞는다.\n\n대조 근거가 없어 지적하지 않은 사항은 다음과 같다. (1) 3절의 '예·아니오' 와 1절의 '이미 맡긴 범위의 다음 단계는 알리지 않고 진행해도 된다' 는 사용자 결정 원문에 없는 구현 확장이다. 사용자가 구현 방법을 Claude 에게 맡겼으므로 지적하지 않았다. (2) 인계 문서 74줄은 `already-reflected` 를 설계 결함 렌즈 `design` 모드에도 두었다('현재 값은 저장소 파일에서만 찾음'). spec 의 '투자 판단 대상에서만 의미가 있어' 는 인계 문서와 다른 판단이지만 spec 자신의 판단으로 적혀 있어 지적하지 않았다. (3) 1절대로 `ROLES` 의 '그 결정이 … 중 하나인지' 문장을 목록으로 바꾸면 test_docs_drift.sh 657줄의 조건 추출 sed 가 그 문장 형태에 의존하므로 깨질 수 있다. 제약 절은 이 검사를 대조 수단으로 들지만 문장 형태의 의존은 언급하지 않는다. (4) `ROLES` 머리 문장의 '사용자는 무엇을 왜 할지·입출력·밖으로 나가는 행동을 정하고' 는 1절이 '입력·출력의 정의' 를 묻는 조건에서 빼는 방향과 다르지만, spec 은 이 문장을 바꾸는지 정하지 않았다. (5) '렌즈 실행 136건', '약 90건/20건', '13건', '약 50건', '리뷰 두 차례 통과', '지적 20건' 같은 건수는 넘겨받은 파일로 확인할 수 없어 대조하지 않았다.",
+ "target": "docs/superpowers/specs/2026-12-15-ask-less-report-clear-design.md"
+}
