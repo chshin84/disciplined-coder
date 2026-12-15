@@ -2,7 +2,7 @@
 
 claude -p 대신 Anthropic Python SDK 로 Messages API 를 직접 호출한다. 2026-12-15 사용자 지시("테스트는 claude api 를 반드시 활용할것").
 자격 증명은 SDK 기본 순서(ANTHROPIC_API_KEY → ANTHROPIC_AUTH_TOKEN → `ant auth login` 프로필)를 따르고,
-환경에 없으면 저장소 .env(git 에 올리지 않는다)의 ANTHROPIC_API_KEY 를 읽는다. 키는 출력하지 않는다.
+환경에 없으면 저장소 .env(git 에 올리지 않는다)의 ANTHROPIC_API_KEY 나 CLAUDE_API_KEY 를 읽는다. 키는 출력하지 않는다.
 
 지키는 것:
 - 모델은 claude-opus-5-5 하나다. 응답 모델이 다르면 호출자가 멈춘다(server-side fallback 을 켜지 않는다. 다른 모델로
@@ -23,7 +23,7 @@ def _env_key():
     if not os.path.isfile(p):
         return None
     for line in open(p, encoding='utf-8'):
-        m = re.match(r'\s*ANTHROPIC_API_KEY\s*=\s*(.+)', line)
+        m = re.match(r'\s*(?:ANTHROPIC|CLAUDE)_API_KEY\s*=\s*(.+)', line)
         if m:
             return m.group(1).strip().strip('"').strip("'") or None
     return None
