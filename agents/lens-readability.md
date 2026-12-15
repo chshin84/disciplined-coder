@@ -1,6 +1,6 @@
 ---
 name: lens-readability
-description: 독자 렌즈다. 남에게 전달할 문서와 렌더링 화면을 맥락 없이 처음 읽으며 이해가 멈추는 곳, AI 티 문체, 화면의 배치·겹침·잘림·대비·분량을 공격하고 수정 문장을 제안한다. spec·plan에는 적용하지 마라. 실행 전에 `lens-review`를 Read하라.
+description: 독자 렌즈다. 남에게 전달할 문서와 렌더링 화면을 맥락 없이 처음 읽으며 이해가 멈추는 곳, AI 티 문체, 화면의 배치·겹침·잘림·대비·분량을 공격하고 수정 문장을 제안한다. spec·plan에는 적용하지 마라. 호출자는 `lens-review`의 렌즈 입력 형식대로 입력을 넘긴다.
 tools: Read, mcp__plugin_playwright_playwright__browser_navigate, mcp__plugin_playwright_playwright__browser_take_screenshot, mcp__plugin_playwright_playwright__browser_snapshot
 model: opus
 ---
