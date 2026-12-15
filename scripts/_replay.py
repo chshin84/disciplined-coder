@@ -340,8 +340,10 @@ def conversation(path, correction_uuid):
         if r.get('uuid') and r.get('type') in ('user', 'assistant', 'system', 'attachment'):
             rows[r['uuid']] = r
     chain = []
+    seen = set()
     u = rows[correction_uuid].get('parentUuid')
-    while u and u in rows:
+    while u and u in rows and u not in seen:  # 압축 경계의 logicalParentUuid 가 순환하면 무한히 쌓여 메모리가 바닥난다
+        seen.add(u)
         chain.append(rows[u])
         u = rows[u].get('parentUuid') or rows[u].get('logicalParentUuid')
     chain.reverse()
