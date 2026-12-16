@@ -25,9 +25,9 @@ H1="$(mktemp -d)"; P1="$(mktemp -d)"
 OUT="$(run "$H1" "$P1")"
 K="$H1/.claude/disciplined-coder"; UC="$H1/.claude/CLAUDE.md"
 echo "[fresh-pc] fresh PC"
-# 금지어 목록이 reading-docs.md 사본 경로를 가리킨다. 원칙의 SKILL.md 사본 포인터는 2026-12-16 재건축에서 지웠다
-# (plan 2026-12-16-rebuild 「단위 u02-principles」의 지운 문장 8번).
+# 에이전트원칙의 포인터가 이 경로를 가리킨다. Skill 도구가 없는 에이전트는 이 사본을 Read 로 읽는다.
 check "managing-docs 사본이 원본과 같다" "cmp -s '$HERE/skills/managing-docs/SKILL.md' '$K/managing-docs/SKILL.md' && cmp -s '$HERE/skills/managing-docs/references/reading-docs.md' '$K/managing-docs/reading-docs.md'"
+check "에이전트원칙이 사본 경로를 가리킨다" "grep -qF '~/.claude/disciplined-coder/managing-docs/SKILL.md' '$K/agent-principles.md'"
 # 다른 프로젝트의 lens-review 는 독자 렌즈에 이 사본 경로를 기준으로 넘긴다.
 check "문체 공격 항목 사본이 원본과 같다" "cmp -s '$HERE/skills/lens-review/references/style-attacks.md' '$K/lens-review/style-attacks.md'"
 # 금지 표현 목록은 에이전트원칙과 같은 관리블록이 싣는다. 다른 플러그인이 있든 없든 같다.

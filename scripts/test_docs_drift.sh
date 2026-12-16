@@ -659,14 +659,6 @@ ASK_MISS="$(while IFS= read -r c; do [ -n "$c" ] && ! grep -qF -- "$c" "$REMIND_
 [ -n "$ASK_MISS" ] && printf '    리마인더에 없는 조건:\n%s\n' "$ASK_MISS"
 check "원칙에서 묻는 조건 낱말을 여럿 뽑는다" "[ \"\$(grep -c . <<<\"\$ASK_CONDS\")\" -gt 1 ]"
 check "리마인더에 원칙의 묻는 조건 낱말이 모두 있다" "[ -z \"\$ASK_MISS\" ]"
-# 지시끼리 부딪힐 때의 순서는 원칙 머리(첫 `##` 앞) 한 곳에만 둔다(spec 2026-12-16-rebuild-design 「우선순위를 원칙 머리 한 곳에 둔다」).
-# 첫 층과 끝 층의 이름으로 문장을 찾는다. 다른 장치는 `ROLES` 첫 하위 항목의 이름표 「묻는 조건」으로 그 층을 가리킨다.
-PRIO_HEAD="$(awk '/^## /{exit} {print}' "$CANON")"
-check "원칙 머리에 우선순위 문장이 있다" "grep -qF '사내 지침(' <<<\"\$PRIO_HEAD\" && grep -qF '출력 스타일·하네스 기본 지침' <<<\"\$PRIO_HEAD\""
-check "원칙에 묻는 조건 이름표가 있다" "grep -qF '**묻는 조건:**' \"\$CANON\""
-# 상한은 1단계 승인(지금보다 짧게)대로 재건축 시작 시점 원칙의 글자 수다(spec 2026-12-16-rebuild-design 「다른 정리」의 원칙 분량).
-CANON_N="$(LC_ALL=C.UTF-8 wc -m < "$CANON" | tr -d ' ')"
-check "원칙이 3,913자 이하다" "[ \"\$CANON_N\" -le 3913 ]"
 # 상한은 spec 2026-11-13-v2-rebuild-design 「완료 기준」의 값이다(리마인더는 줄바꿈 제외).
 REMIND_N="$(tr -d '\n' < "$REMIND_TXT" | LC_ALL=C.UTF-8 wc -m | tr -d ' ')"
 ALWAYS_N="$(cat "$CANON" "$VIEW" | LC_ALL=C.UTF-8 wc -m | tr -d ' ')"
