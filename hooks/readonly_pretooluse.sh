@@ -39,7 +39,7 @@ $TARGETS
 EOF
 [ -n "$match" ] || exit 0
 . "$DIR/_json_escape.sh"   # JSON 문자열 이스케이프 공유
-reason="읽기 전용 파일은 고치지 않는다. 속성을 설정한 사람이나 도구에 의도가 있다 — 감사 기록이면 고치지 말고 새 기록을 추가한다. 파일: $match"
+reason='읽기 전용 파일은 고치지 않는다. 리뷰·결정 기록이면 `managing-docs` 「기록 파일 이름 규칙」대로 다음 차수 파일(`-review-2.md`)을 만들라. 작업 브랜치 기록의 정정은 쓰기 권한이 돌아온 뒤 끝에 `## 정정` 절을 덧붙인다. 파일: '"$match"
 esc="$(escape_for_json "$reason")"
 printf '{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"%s"}}\n' "$esc"
 exit 0

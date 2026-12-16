@@ -109,6 +109,9 @@ RO="$(mktemp -d)"; printf 'sealed\n' > "$RO/sealed.md"; printf 'open\n' > "$RO/o
 # 핵심 계약: 읽기 전용 차단 — 결함 주입: 훅이 항상 통과하게 바꾼다
 check "읽기 전용 파일(절대경로) → deny"        "rpre '$(J "$RO/sealed.md")' | grep -qF '\"permissionDecision\":\"deny\"'"
 check "거부 응답이 유효한 JSON"                "rpre '$(J "$RO/sealed.md")' | json_valid_stdin"
+# 거부 사유가 다음 행동(다음 차수 파일 이름, 작업 브랜치 기록의 끝 정정 덧붙임)을 알려야 다시 찾지 않는다.
+check "거부 사유가 다음 차수 파일(-review-2.md)과 정정 덧붙임을 알린다" \
+  "rpre '$(J "$RO/sealed.md")' | grep -qF -- '-review-2.md' && rpre '$(J "$RO/sealed.md")' | grep -qF '## 정정'"
 check "쓸 수 있는 파일 → 무출력"               "[ -z \"\$(rpre '$(J "$RO/open.md")')\" ]"
 check "없는 파일 → 무출력"                     "[ -z \"\$(rpre '$(J "$RO/nope.md")')\" ]"
 check "상대경로(현재 폴더 기준) 읽기 전용 → deny" "( cd '$RO' && printf '%s' '$(J "sealed.md")' | bash '$RPRE' ) | grep -qF '\"permissionDecision\":\"deny\"'"

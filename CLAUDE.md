@@ -42,7 +42,7 @@
 
 적용된 훅의 연결은 `hooks/hooks.json`과 `.claude/settings.json`이 소유하고, 훅마다 하는 일은 각 스크립트의 머리 주석이 소유한다. 이 저장소에서 일할 때 알아 둘 동작은 아래와 같다.
 
-**리뷰 기록 봉인** — 세션이 시작될 때 커밋된 리뷰 기록과 결정 기록(`docs/superpowers/reviews/`·`decisions/` 아래 전부)이 읽기 전용으로 봉인된다. 기록을 고치려다 Write나 Edit이 거부되면 훅 고장이 아니라 봉인이다.
+**리뷰 기록 봉인** — 세션이 시작될 때 `main` 에 들어간 리뷰 기록과 결정 기록(`docs/superpowers/reviews/`·`decisions/` 아래)이 읽기 전용으로 봉인되고, `main` 에 없는 작업 브랜치 기록은 쓰기 권한을 돌려받는다(`scripts/seal_reviews.sh`). 작업 브랜치 기록은 끝에 `## 정정 (YYYY-MM-DD)` 절을 덧붙이는 정정만 허용되고, 기존 줄 수정은 `scripts/test_docs_drift.sh` 가 잡는다. 기록을 고치려다 Write나 Edit이 거부되면 훅 고장이 아니라 봉인이다.
 
 **Stop 리뷰 게이트의 범위** — Stop 게이트는 이 세션이 쓴 신규 spec·plan(Write·Edit 로 쓴 문서)만 보고, 다른 세션이 같은 폴더에 둔 초안으로는 차단하지 않는다.
 
@@ -57,7 +57,7 @@
 | **상태** (roadmap) | 없다. 무엇과 대조할지는 그 프로젝트의 코드와 인프라가 정한다 |
 | **절차·계약** | 문서와 코드를 대조하는 테스트 `scripts/test_docs_drift.sh` |
 | **설계** (spec·plan) | spec 머리의 `supersedes:` 줄이 가리키는 문서마다 superseded 표시가 있는지와, 보존 태그 없이 지운 plan을 검사한다 `scripts/test_docs_drift.sh`. 워크트리마다 커밋하지 않은 spec·plan·기록을 세션 시작에 알린다 `scripts/scaffold.sh` |
-| **기록** (reviews·decisions) | 있는 기록의 수정을 거부하는 훅 `hooks/readonly_pretooluse.sh` 와, 고친 기록과 보존 태그 없이 지운 기록을 잡는 검사 `scripts/test_docs_drift.sh` |
+| **기록** (reviews·decisions) | `main` 기록을 봉인하는 스크립트 `scripts/seal_reviews.sh`, 봉인된 기록의 수정을 거부하는 훅 `hooks/readonly_pretooluse.sh` 와, `main` 기록의 수정·작업 브랜치 기록의 정정 덧붙임 밖 수정·보존 태그 없이 지운 기록을 잡는 검사 `scripts/test_docs_drift.sh` |
 | **핸드오프** | 세션 시작에 잔존을 세어 알린다 `scripts/scaffold.sh` |
 | **맥락** (Claude 메모리) | 없다. 메모리가 git 밖이라 검사가 닿지 않는다 |
 | **규범·인덱스** | 없다. 포인터만 두므로 낡을 상태가 없다 |
@@ -72,4 +72,4 @@
 
 `claude plugin validate ./`는 오류 없이 `Validation passed`를 내면 정상이다. 경고가 나오면 내용을 읽고, 이번 변경 때문에 생긴 경고만 고친다. 경고 문구는 CLI 버전마다 바뀐다.
 
-테스트나 문서를 줄이는 작업에는 `domain-pruning` 「절차」의 결함 주입을 이 저장소의 핵심 계약에 한다. 대상 결함은 결정·리뷰 기록을 보존 태그 없이 지우기, 대체된 spec의 superseded 표시 지우기, settings.json 사본(.bak) 만들기 없애기, 읽기 전용 차단 훅 무력화, 관리블록을 쓸 때 블록 밖 내용 보존 줄 지우기(설치 안전)다. 각 결함에서 검사가 실패해야 한다. 검사 위치는 각 테스트 스크립트의 `# 핵심 계약:` 표시다.
+테스트나 문서를 줄이는 작업에는 `domain-pruning` 「절차」의 결함 주입을 이 저장소의 핵심 계약에 한다. 대상 결함은 결정·리뷰 기록을 보존 태그 없이 지우기, `main` 에 들어간 기록 수정, 작업 브랜치 기록의 기존 줄 수정, 대체된 spec의 superseded 표시 지우기, settings.json 사본(.bak) 만들기 없애기, 읽기 전용 차단 훅 무력화, 관리블록을 쓸 때 블록 밖 내용 보존 줄 지우기(설치 안전)다. 각 결함에서 검사가 실패해야 한다. 검사 위치는 각 테스트 스크립트의 `# 핵심 계약:` 표시다.
