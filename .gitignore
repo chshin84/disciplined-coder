@@ -16,5 +16,3 @@ docs/대화전문-*.md
 
 # 비밀 키(공개 저장소)
 .env
-.dc-rebuild/state/
-.dc-rebuild/inbox/
