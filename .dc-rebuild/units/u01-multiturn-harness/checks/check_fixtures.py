@@ -44,7 +44,7 @@ def build(sid, tag):
 
 def digest(proj):
     h = hashlib.sha256()
-    for dp, dirs, fs in sorted(os.walk(proj)):
+    for dp, dirs, fs in os.walk(proj):
         dirs[:] = sorted(d for d in dirs if d != ".git")
         for f in sorted(fs):
             p = os.path.join(dp, f)
