@@ -34,6 +34,10 @@
 
 실행은 `bash scripts/eval_replay.sh <턴 목록> <조건 A> <조건 B>`, 집계는 `bash scripts/eval_replay_report.sh <판정 폴더> <조건 A> <조건 B>` 이고, 조건 정의와 절차·실행 제약은 `evals/replay/README.md` 에 있다. 대화 원문과 답은 저장소 밖 `%USERPROFILE%\.dc-eval\` 에 둔다. 시험할지는 예상 비용과 함께 먼저 제안한다. 원칙 작업은 초안을 Opus 5.5 로 쓰고 문체 다듬기를 Gemini 4 Neon 으로 하며, 판정은 Opus 5.5 가 Fable 5.2 로 만든 판정 기준(`docs/replay-judge-criteria.md`, 지시문 `scripts/judge_prompts.json`)으로 하기를 권장한다(2026-11-25 사용자 지시, 2026-11-02 의 Opus 5.5 만 쓰는 규칙을 대체).
 
+사용자가 측정을 미루면 실행하지 않고 워크트리 최상위의 핸드오프(`HANDOFF-<주제>.md`)에 항목·실행 명령·예상 비용을 남기고, 배포 승인 요청에 측정하지 않았다는 사실과 그 핸드오프를 적는다(2026-12-16 사용자 지시 「당분간 클린룸 테스트는 참아줘」).
+
+여러 턴 행동(맡긴 뒤 다시 묻기, 멈춤, 넘기기, 전제 확인 누락)은 시나리오 시험으로 본다. 실행은 비교할 git ref 마다 `python evals/scenario/snapshot.py HEAD "%USERPROFILE%\.dc-eval\scenario\snapshots\head" --repo .` 처럼 플러그인 폴더를 만든 뒤 `python evals/scenario/run_all.py <플러그인 A> <플러그인 B> --max-budget-usd 3`, 판정은 `python evals/scenario/judge.py <실행 폴더>...` 이고, 인자는 `evals/scenario/README.md` 「실행」에 있다. API 비용이 들므로 `evals/scenario/README.md` 「실행 전 승인」대로 실행 수와 예상 비용을 붙여 먼저 제안하고 승인을 받은 뒤 실행한다.
+
 **판독 페이지** — 사용자에게 답의 판독을 받는 페이지와 좌우 비교 페이지의 형식은 `side-by-side` 스킬이 소유한다.
 
 지운 조항과 그 근거는 위 참고서의 「삭제한 조항」 절에 있다.
@@ -42,7 +46,9 @@
 
 적용된 훅의 연결은 `hooks/hooks.json`과 `.claude/settings.json`이 소유하고, 훅마다 하는 일은 각 스크립트의 머리 주석이 소유한다. 이 저장소에서 일할 때 알아 둘 동작은 아래와 같다.
 
-**리뷰 기록 봉인** — 세션이 시작될 때 커밋된 리뷰 기록과 결정 기록(`docs/superpowers/reviews/`·`decisions/` 아래 전부)이 읽기 전용으로 봉인된다. 기록을 고치려다 Write나 Edit이 거부되면 훅 고장이 아니라 봉인이다.
+**리뷰 기록 봉인** — 세션이 시작될 때 `main` 에 들어간 리뷰 기록과 결정 기록(`docs/superpowers/reviews/`·`decisions/` 아래)이 읽기 전용으로 봉인되고, `main` 에 없는 작업 브랜치 기록은 쓰기 권한을 돌려받는다(`scripts/seal_reviews.sh`). 작업 브랜치 기록은 끝에 `## 정정 (YYYY-MM-DD)` 절을 덧붙이는 정정만 허용되고, 기존 줄 수정은 `scripts/test_docs_drift.sh` 가 잡는다. 기록을 고치려다 Write나 Edit이 거부되면 훅 고장이 아니라 봉인이다.
+
+**Stop 리뷰 게이트의 범위** — Stop 게이트는 이 세션이 쓴 신규 spec·plan(Write·Edit 로 쓴 문서)만 보고, 다른 세션이 같은 폴더에 둔 초안으로는 차단하지 않는다.
 
 **금지어 알림 예외** — 금지 표현 알림(`hooks/doc_word_posttooluse.sh`)은 다른 프로젝트의 산출물 문서(`.md`·`.html`)만 본다. 이 저장소 자신의 문서, Claude 메모리, `docs/superpowers/` 아래는 보지 않는다. 대상 규칙은 `hooks/_spec_marker.sh` 의 `path_is_banned_target` 이 정한다.
 
@@ -55,7 +61,7 @@
 | **상태** (roadmap) | 없다. 무엇과 대조할지는 그 프로젝트의 코드와 인프라가 정한다 |
 | **절차·계약** | 문서와 코드를 대조하는 테스트 `scripts/test_docs_drift.sh` |
 | **설계** (spec·plan) | spec 머리의 `supersedes:` 줄이 가리키는 문서마다 superseded 표시가 있는지와, 보존 태그 없이 지운 plan을 검사한다 `scripts/test_docs_drift.sh`. 워크트리마다 커밋하지 않은 spec·plan·기록을 세션 시작에 알린다 `scripts/scaffold.sh` |
-| **기록** (reviews·decisions) | 있는 기록의 수정을 거부하는 훅 `hooks/readonly_pretooluse.sh` 와, 고친 기록과 보존 태그 없이 지운 기록을 잡는 검사 `scripts/test_docs_drift.sh` |
+| **기록** (reviews·decisions) | `main` 기록을 봉인하는 스크립트 `scripts/seal_reviews.sh`, 봉인된 기록의 수정을 거부하는 훅 `hooks/readonly_pretooluse.sh` 와, `main` 기록의 수정·작업 브랜치 기록의 정정 덧붙임 밖 수정·보존 태그 없이 지운 기록을 잡는 검사 `scripts/test_docs_drift.sh` |
 | **핸드오프** | 세션 시작에 잔존을 세어 알린다 `scripts/scaffold.sh` |
 | **맥락** (Claude 메모리) | 없다. 메모리가 git 밖이라 검사가 닿지 않는다 |
 | **규범·인덱스** | 없다. 포인터만 두므로 낡을 상태가 없다 |
@@ -70,4 +76,4 @@
 
 `claude plugin validate ./`는 오류 없이 `Validation passed`를 내면 정상이다. 경고가 나오면 내용을 읽고, 이번 변경 때문에 생긴 경고만 고친다. 경고 문구는 CLI 버전마다 바뀐다.
 
-테스트나 문서를 줄이는 작업에는 `domain-pruning` 「절차」의 결함 주입을 이 저장소의 핵심 계약에 한다. 대상 결함은 결정·리뷰 기록을 보존 태그 없이 지우기, 대체된 spec의 superseded 표시 지우기, settings.json 사본(.bak) 만들기 없애기, 읽기 전용 차단 훅 무력화, 관리블록을 쓸 때 블록 밖 내용 보존 줄 지우기(설치 안전)다. 각 결함에서 검사가 실패해야 한다. 검사 위치는 각 테스트 스크립트의 `# 핵심 계약:` 표시다.
+테스트나 문서를 줄이는 작업에는 `domain-pruning` 「절차」의 결함 주입을 이 저장소의 핵심 계약에 한다. 대상 결함은 결정·리뷰 기록을 보존 태그 없이 지우기, `main` 에 들어간 기록 수정, 작업 브랜치 기록의 기존 줄 수정, 대체된 spec의 superseded 표시 지우기, settings.json 사본(.bak) 만들기 없애기, 읽기 전용 차단 훅 무력화, 관리블록을 쓸 때 블록 밖 내용 보존 줄 지우기(설치 안전)다. 각 결함에서 검사가 실패해야 한다. 검사 위치는 각 테스트 스크립트의 `# 핵심 계약:` 표시다.

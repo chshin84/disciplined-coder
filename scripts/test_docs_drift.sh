@@ -69,6 +69,11 @@ check "lens-review 기록에 옛 렌즈 비교 칸이 있다" "sec_has \"\$LR\" 
 # REMOVED_REF_EXCLUDES 가 소유하고, 참고서의 「v1 조항 근거」 절은 v1 의 근거를 보관하므로 뺀다. 이 검사
 # 파일은 찾을 이름을 적고 있어 뺀다. docs/html-reports/ 는 그때의 결과다.
 REMOVED_SKILLS_RE='dispatching-lenses|review-specs|review-docs'
+
+# 재건축(2026-12-16)이 지우거나 바꾼 이름의 목록은 여기가 소유한다. 원칙 문장은 이번 재건축에서 고치지 않아
+# (plan 2026-12-16-rebuild 「원칙 수정 보류에 따른 조정」) 목록은 지운 훅 하나다. 검사는 아래 「옛 문장」 묶음이고 대상은 LIVE_DOCS 와 실행 코드이고
+# 공통 제외 목록(REMOVED_REF_EXCLUDES), 참고서 「v1 조항 근거」 절, 「(2026-12-16 이전 문구)」를 붙인 줄은 뺀다.
+OLD_REFS_RE='spec_gate_sessionstart'
 ref_excluded() {  # $1=레포 상대 경로 → 공통 제외 목록에 들면 참
   local e
   for e in "${REMOVED_REF_EXCLUDES[@]}"; do
@@ -136,6 +141,20 @@ CANON_FAKE="$(mktemp)"; awk '{ print } $0 == "## 행동" { print ""; print "- **
 check "근거 검사가 가짜 조항을 잡는다" "[[ \" \$(clause_ref_missing '$CANON_FAKE') \" == *' FAKE-ID '* ]]"
 check "에이전트원칙이 그 상세를 가리킨다"            "grep -qF 'domain-korean' \"$CANON\""
 check "에이전트원칙이 그 참고서를 가리킨다"   "grep -qF 'domain-discipline' \"$CANON\""
+
+echo "[출력 스타일 — 원칙 출력 머리 문장을 다시 싣는 운반자]"
+# 한국어 답 규칙의 주인은 원칙 「## 출력」 바로 아래 문장이고, 출력 스타일(output-styles/korean-concise.md)은 같은
+# 문장을 시스템 프롬프트 층에 한 번 더 싣는다(spec 2026-12-16-rebuild-design 「다른 정리」). 문장은 여기 박지 않고
+# 원칙 파일에서 읽는다. force-for-plugin 은 켤지 사용자가 정하기 전까지 두지 않는다.
+STYLE="$HERE/output-styles/korean-concise.md"
+CANON_OUT_LINE="$(awk '{ sub(/\r$/, "") } /^## 출력[[:space:]]*$/ { f=1; next } f && NF { print; exit }' "$CANON")"
+STYLE_BODY="$( [ -f "$STYLE" ] && awk '{ sub(/\r$/, "") } NR==1 && /^---$/ { f=1; next } f==1 && /^---$/ { f=2; next } f!=1' "$STYLE" || true)"
+check "출력 스타일(korean-concise)의 한국어 답 문장이 원칙 출력 머리 문장과 같다" \
+  "[ -n \"\$CANON_OUT_LINE\" ] && grep -qxF -- \"\$CANON_OUT_LINE\" <<<\"\$STYLE_BODY\""
+check "출력 스타일(korean-concise)에 결론·합쇼체가 있다" \
+  "grep -qF '결론' <<<\"\$STYLE_BODY\" && grep -qF '합쇼체' <<<\"\$STYLE_BODY\""
+check "출력 스타일(korean-concise)에 force-for-plugin 이 없다" \
+  "[ -f \"\$STYLE\" ] && ! grep -qF 'force-for-plugin' \"\$STYLE\""
 
 echo "[소유 표] 소유는 하나뿐이고 나머지는 가리킨다"
 # 소유 선언을 데이터 파일에 적지 않고 문서에서 도출한다. 자기 소유를 밝히는 문장은
@@ -329,7 +348,8 @@ EOF
 [ -n "$SEC_BAD" ] && printf '    없는 절을 가리키는 곳:%s\n' "$SEC_BAD"
 _json_python || true
 DP() { PYTHONUTF8=1 "${_JSON_PY:-python}" -I "$HERE/scripts/_doc_paths.py" "$@" </dev/null 2>&1 || echo "RUN-ERROR"; }
-DPOUT="$(DP "$HERE" "${REMOVED_REF_EXCLUDES[@]}")"
+# 옛 이름(OLD_REFS_RE)을 가리키는 경로는 「옛 문장」 묶음이 보고하므로 여기서 두 번 세지 않는다.
+DPOUT="$(DP "$HERE" "${REMOVED_REF_EXCLUDES[@]}" | grep -vE "$OLD_REFS_RE" || true)"
 grep -v '^CHECKED ' <<<"$DPOUT" | sed 's/^/    깨진 경로: /' || true
 check "경로 후보와 절 참조를 하나 이상 확인했다" "grep -qE '^CHECKED [1-9]' <<<\"\$DPOUT\" && [ \"\$SEC_N\" -gt 0 ]"
 check "문서가 가리키는 경로와 「」 절이 실재한다" "[ -z \"\$SEC_BAD\" ] && [ \"\$(grep -vc '^CHECKED ' <<<\"\$DPOUT\" || true)\" = 0 ]"
@@ -448,36 +468,36 @@ MKCMP="$(json_run "$JSONPROG" "$HERE/.claude-plugin/marketplace.json" "$HERE/.cl
 check "두 문안이 같다"                         "[ '$MKCMP' = 'SAME' ]"
 
 # --- 리뷰·감사 기록은 찍은 뒤 고치지 않는다 ---
-# 기록은 그 회차에 무엇을 보았는지의 증거라, 뒤에 고치면 회차 사이 대조가 무너진다. 그래서 새 기록을
-# 더하는 것만 허용하고 있는 기록의 수정과 삭제는 거부한다. 경계 날짜는 이 규칙이 들어온 날이다 —
-# 그 전의 수정 하나(0ce107c)는 규칙이 없던 때의 일이라 소급하지 않는다.
+# 기록은 그 회차에 무엇을 보았는지의 증거라, 뒤에 고치면 회차 사이 대조가 무너진다. main 에 들어간 기록은
+# 고치지 않고, main 에 없는 작업 브랜치 기록은 병합 전까지 끝에 `## 정정 (YYYY-MM-DD)` 절을 덧붙이는 변경만
+# 허용한다. 기존 줄을 바꾸거나 지우면 어느 쪽이든 실패한다. 규칙 함수는 scripts/_record_rules.sh 에 있다.
+# 이력 검사의 경계 날짜는 규칙이 들어온 날이다 — 그 전의 수정 하나(0ce107c)는 규칙이 없던 때의 일이라
+# 소급하지 않는다. 결정 기록은 2026-10-26 00:22(cfb0228)까지 같은 파일에 시험 결과를 이어 적었으므로 그 뒤만 본다.
 # 이력 검사는 줄이 하나도 오가지 않은 변경을 빼고 센다. 내용이 없는 파일은 그 회차에 무엇을 보았는지를
 # 담고 있지 않아 지워도 회차 사이 대조가 무너지지 않는다. 실제로 기록 폴더에 새어 든 빈 파일 하나를
-# 지운 커밋(c87c8e8)이 이 가드에 걸렸다. 진짜 기록의 수정은 반드시 줄을 옮기므로 그대로 걸린다.
-# 작업 트리 검사는 이 예외를 두지 않는다. 커밋 전에는 되돌릴 수 있어 지금 알리는 값이 더 크다.
+# 지운 커밋(c87c8e8)이 이 가드에 걸렸다.
+# main 위 직접 수정은 main 의 첫 부모 이력(병합 커밋 제외)으로 본다. 작업 브랜치의 덧붙임 커밋은 --no-ff
+# 병합으로 들어오므로 첫 부모 이력에 없고, 지운 줄이 없어 병합 뒤에도 통과한다.
 echo "[리뷰 기록은 찍은 뒤 고치지 않는다]"
+. "$HERE/scripts/_record_rules.sh"   # record_append_ok·record_*_violations·record_*_edits
 RVDIR="docs/superpowers/reviews"
-# 핵심 계약: 기록 봉인 — 결함 주입: 결정 기록 하나를 태그 없이 지운다
 check "기록 폴더에 기록이 하나 이상 있다" "ls \"\$HERE/\$RVDIR\"/*.md >/dev/null 2>&1"
-RV_TREE="$(cd "$HERE" && git status --porcelain --untracked-files=all -- "$RVDIR" 2>/dev/null | grep -vE '^(\?\?|A ) ' || true)"
-[ -n "$RV_TREE" ] && printf '    작업 트리에서 고치거나 지운 기록:
-%s
-' "$RV_TREE" | sed 's/^/      /'
+RV_TREE="$(cd "$HERE" && record_tree_violations)"
+[ -n "$RV_TREE" ] && printf '    작업 트리에서 고치거나 지운 기록(작업 브랜치 기록의 끝 정정 덧붙임 제외):\n%s\n' "$RV_TREE" | sed 's/^/      /'
 check "작업 트리에 고치거나 지운 기록이 없다" "[ -z \"\$RV_TREE\" ]"
-# 결정 기록(decisions/)도 기록 타입이다. 2026-10-26 00:22(cfb0228)까지는 같은 결정 기록에 시험 결과를 이어 적었으므로
-# 그 뒤의 이력만 본다.
-DCDIR="docs/superpowers/decisions"
-DC_TREE="$(cd "$HERE" && git status --porcelain --untracked-files=all -- "$DCDIR" 2>/dev/null | grep -vE '^(\?\?|A ) ' || true)"
-DC_HIST="$(cd "$HERE" && git log --since="2026-10-26 00:30:00 +0900" --diff-filter=M --format= --name-only -- "$DCDIR" 2>/dev/null || true)"
-check "작업 트리와 이력에 고친 결정 기록이 없다" "[ -z \"\$DC_TREE\$DC_HIST\" ]"
-RV_HIST="$(cd "$HERE" && git log --since=2026-09-02 --diff-filter=M --numstat --format= -- "$RVDIR" 2>/dev/null   | awk -F'	' 'NF==3 && !($1=="0" && $2=="0") { print $3 }' || true)"
-[ -n "$RV_HIST" ] && printf '    규칙 뒤 이력에서 고친 기록:
-%s
-' "$RV_HIST" | sed 's/^/      /'
-check "규칙이 들어온 뒤 이력에 고친 기록이 없다" "[ -z \"\$RV_HIST\" ]"
+RV_MAIN="$(cd "$HERE" && record_main_direct_edits)"
+[ -n "$RV_MAIN" ] && printf '    main 위에서 기록을 직접 고친 커밋:\n%s\n' "$RV_MAIN" | sed 's/^/      /'
+check "main 첫 부모 이력에 기록을 직접 고친 커밋이 없다" "[ -z \"\$RV_MAIN\" ]"
+RV_HIST="$(cd "$HERE" && record_line_removals)"
+[ -n "$RV_HIST" ] && printf '    규칙 뒤 이력에서 기록의 기존 줄을 바꾸거나 지운 커밋:\n%s\n' "$RV_HIST" | sed 's/^/      /'
+check "규칙이 들어온 뒤 이력에 기록의 기존 줄을 바꾸거나 지운 커밋이 없다" "[ -z \"\$RV_HIST\" ]"
+RV_BR="$(cd "$HERE" && record_branch_main_edits)"
+[ -n "$RV_BR" ] && printf '    작업 브랜치에서 main 기록을 고친 커밋:\n%s\n' "$RV_BR" | sed 's/^/      /'
+check "작업 브랜치 커밋이 main 에 들어간 기록을 고치지 않았다" "[ -z \"\$RV_BR\" ]"
 # 지우기는 다룬 작업이 병합된 뒤 보존 태그(archive/*)를 단 커밋 위에서만 한다(managing-docs 「문서 타입과 수명」).
 # 지운 커밋의 부모를 archive 태그가 가리켜야 한다 — 원문이 태그로 남아야 봉인의 목적이 지켜진다.
 # 이 규칙은 2026-10-06에 들어왔다. 그 전의 지우기(빈 파일 정리, 기능 제거 때의 plan)는 옛 규칙 아래에서 처리했다.
+# 핵심 계약: 기록 봉인 — 결함 주입: 결정 기록 하나를 태그 없이 지운다
 RV_DEL="$(cd "$HERE" && for c in $(git log --since="2026-10-06 00:00:00 +0900" --diff-filter=D --format=%H -- "$RVDIR" docs/superpowers/plans docs/superpowers/decisions 2>/dev/null); do
   git tag --points-at "$c^" 2>/dev/null | grep -q '^archive/' || echo "$c"; done)"
 [ -n "$RV_DEL" ] && printf '    보존 태그 없이 기록이나 plan 을 지운 커밋:
@@ -485,9 +505,51 @@ RV_DEL="$(cd "$HERE" && for c in $(git log --since="2026-10-06 00:00:00 +0900" -
 ' "$RV_DEL" | sed 's/^/      /'
 check "기록과 plan 은 보존 태그를 단 뒤에만 지웠다" "[ -z \"\$RV_DEL\" ]"
 
-# --- 봉인: 기록은 만든 직후에 읽기 전용이 된다 ---
+# 규칙 픽스처: main 에 기록 m.md, 작업 브랜치 work 에 기록 w.md 를 둔 저장소에서 덧붙임·기존 줄 수정·main 직접
+# 수정·--no-ff 병합을 차례로 만들고 규칙 함수의 결과를 본다. 레포 자신의 이력만으로는 실패해야 할 갈래를 시험할 수 없다.
+RR="$(mktemp -d)"
+rr() { ( cd "$RR" && "$@" ); }
+rrg() { ( cd "$RR" && git "$@" ) >/dev/null 2>&1; }
+( cd "$RR" && git init -q && git config user.email t@t && git config user.name t && git config core.autocrlf false \
+  && git checkout -q -b main && mkdir -p docs/superpowers/reviews docs/superpowers/decisions \
+  && printf '# m\n\nmain 기록\n' > docs/superpowers/reviews/m.md && printf 'd\n' > docs/superpowers/decisions/d.md \
+  && git add -A && git commit -qm seed && git checkout -q -b work \
+  && printf '# w\n\n작업 브랜치 기록\n' > docs/superpowers/reviews/w.md && git add -A && git commit -qm w ) >/dev/null 2>&1
+RRW=docs/superpowers/reviews/w.md; RRM=docs/superpowers/reviews/m.md
+rr_fix() { printf '\n## 정정 (2026-12-16)\n\n정정 문장.\n' >> "$RR/$1"; }
+rr_chg() { sed -i '1s/^/X /' "$RR/$1"; }
+printf '\n덧붙였지만 정정 절이 아니다.\n' >> "$RR/$RRW"
+check "정정 절 제목 없이 덧붙이면 작업 트리 규칙이 실패한다" "[ -n \"\$(rr record_tree_violations)\" ]"
+rrg checkout -q -- "$RRW"
+rr_fix "$RRW"
+# 핵심 계약: 기록 봉인 — 결함 주입: 작업 브랜치 기록의 기존 줄 수정
+check "작업 브랜치 기록 끝의 정정 덧붙임(커밋 전)은 record_append_ok 가 참이다" "rr record_append_ok '$RRW'"
+check "작업 브랜치 기록 끝의 정정 덧붙임(커밋 전)은 작업 트리 규칙을 통과한다" "[ -z \"\$(rr record_tree_violations)\" ]"
+rrg add -A; rrg commit -qm fix
+check "작업 브랜치 기록의 정정 덧붙임 커밋은 이력 규칙을 통과한다" \
+  "[ -z \"\$(rr record_line_removals)\$(rr record_main_direct_edits)\$(rr record_branch_main_edits)\" ]"
+rr_chg "$RRW"
+check "작업 브랜치 기록의 기존 줄 수정(커밋 전)은 작업 트리 규칙이 실패한다" "[ -n \"\$(rr record_tree_violations)\" ]"
+rrg commit -qam chg
+check "작업 브랜치 기록의 기존 줄 수정 커밋은 이력 규칙이 실패한다" "[ -n \"\$(rr record_line_removals)\" ]"
+rrg reset -q --hard HEAD~1
+rr_fix "$RRM"
+# 핵심 계약: 기록 봉인 — 결함 주입: main 기록 수정
+check "main 기록 끝의 덧붙임(커밋 전)도 작업 트리 규칙이 실패한다" "[ -n \"\$(rr record_tree_violations)\" ]"
+rrg commit -qam main-fix-on-work
+check "작업 브랜치에서 main 기록을 고친 커밋은 실패한다" "[ -n \"\$(rr record_branch_main_edits)\" ]"
+rrg reset -q --hard HEAD~1
+rrg checkout -q main; rr_chg "$RRM"; rrg commit -qam main-direct; rrg checkout -q work
+check "main 위에서 main 기록을 직접 고친 커밋은 실패한다" "[ -n \"\$(rr record_main_direct_edits)\" ]"
+rrg checkout -q main; rrg reset -q --hard HEAD~1
+rrg merge -q --no-ff -m merge work
+check "덧붙임 커밋이 있는 작업 브랜치를 --no-ff 로 main 에 병합해도 통과한다" \
+  "[ \"\$(rr git rev-parse --abbrev-ref HEAD)\" = main ] && [ \"\$(rr git rev-list --count --merges HEAD)\" = 1 ] && [ -z \"\$(rr record_tree_violations)\$(rr record_line_removals)\$(rr record_main_direct_edits)\$(rr record_branch_main_edits)\" ]"
+
+# --- 봉인: main 에 들어간 기록은 읽기 전용이 된다 ---
 # 읽기 전용 속성은 git이 옮기지 않아 새 클론에서는 풀려 있다. 그래서 SessionStart 훅이 세션마다 다시
-# 봉인한다. 인자 없는 갈래는 픽스처 저장소에서 검사한다 — 레포 자신에서 돌리면 스크립트가 아무것도
+# 봉인한다. main 에 없는 작업 브랜치 기록은 옛 봉인으로 읽기 전용이 되었어도 쓰기 권한을 돌려받는다.
+# 인자 없는 갈래는 픽스처 저장소에서 검사한다 — 레포 자신에서 돌리면 스크립트가 아무것도
 # 처리하지 않아도 작업 트리 상태만으로 초록이 되고, 검사가 레포의 파일 속성을 바꾼다.
 echo "[봉인 — 기록은 읽기 전용이 된다]"
 SEAL="$HERE/scripts/seal_reviews.sh"
@@ -497,17 +559,25 @@ bash "$SEAL" "$SEAL_T/one.md" "$SEAL_T/two.json" >/dev/null 2>&1 || true
 check "인자로 준 파일이 읽기 전용이 된다"     "[ ! -w '$SEAL_T/one.md' ] && [ ! -w '$SEAL_T/two.json' ]"
 bash "$SEAL" "$SEAL_T/one.md" "$SEAL_T/two.json" >/dev/null 2>&1 || true
 check "인자 있는 봉인을 두 번 돌려도 같다"     "[ ! -w '$SEAL_T/one.md' ] && [ ! -w '$SEAL_T/two.json' ]"
-SEAL_G="$(mktemp -d)"; mkdir -p "$SEAL_G/docs/superpowers/reviews/r1" "$SEAL_G/docs/superpowers/decisions"
-( cd "$SEAL_G" && git init -q && git config user.email t@t && git config user.name t \
+SEAL_G="$(mktemp -d)"
+( cd "$SEAL_G" && git init -q && git config user.email t@t && git config user.name t && git config core.autocrlf false \
+  && git checkout -q -b main && mkdir -p docs/superpowers/reviews/r1 docs/superpowers/decisions \
   && printf 'x\n' > docs/superpowers/reviews/r1.md && printf '{}\n' > docs/superpowers/reviews/r1/run.json \
-  && printf 'd\n' > docs/superpowers/decisions/d1.md \
-  && printf 'later\n' > docs/superpowers/reviews/untracked.md && git add docs/superpowers/reviews/r1.md docs/superpowers/reviews/r1/run.json docs/superpowers/decisions/d1.md && git commit -qm seed )
+  && printf 'd\n' > docs/superpowers/decisions/d1.md && git add -A && git commit -qm seed \
+  && git checkout -q -b work && printf 'w\n' > docs/superpowers/reviews/w1.md && git add -A && git commit -qm w ) >/dev/null 2>&1
+printf 'later\n' > "$SEAL_G/docs/superpowers/reviews/untracked.md"
+chmod a-w "$SEAL_G/docs/superpowers/reviews/w1.md"   # 옛 봉인이 작업 브랜치 기록까지 읽기 전용으로 만든 상태
 bash "$SEAL" --root "$SEAL_G" >/dev/null 2>&1 || true
-bash "$SEAL" --root "$SEAL_G" >/dev/null 2>&1 || true
-check "인자 없는 봉인이 HEAD 의 기록을 전부 읽기 전용으로 만든다" "[ ! -w '$SEAL_G/docs/superpowers/reviews/r1.md' ] && [ ! -w '$SEAL_G/docs/superpowers/reviews/r1/run.json' ]"
+SEAL_OUT="$(bash "$SEAL" --root "$SEAL_G" 2>/dev/null || true)"
+check "인자 없는 봉인이 main 의 기록을 읽기 전용으로 만든다" "[ ! -w '$SEAL_G/docs/superpowers/reviews/r1.md' ] && [ ! -w '$SEAL_G/docs/superpowers/reviews/r1/run.json' ]"
 check "인자 없는 봉인이 결정 기록도 읽기 전용으로 만든다" "[ ! -w '$SEAL_G/docs/superpowers/decisions/d1.md' ]"
+# 핵심 계약: 기록 봉인 — 결함 주입: main 에 없는 작업 브랜치 기록을 봉인한다
+check "main 에 없는 작업 브랜치 기록에는 쓰기 권한을 돌려준다" "[ -w '$SEAL_G/docs/superpowers/reviews/w1.md' ]"
+check "출력이 sealed: 3 과 unsealed: 1 이다(두 번째 실행)" \
+  "printf '%s\n' \"\$SEAL_OUT\" | grep -qx 'sealed: 3' && printf '%s\n' \"\$SEAL_OUT\" | grep -qx 'unsealed: 1'"
 check "HEAD 에 없는 파일은 건드리지 않는다"     "[ -w '$SEAL_G/docs/superpowers/reviews/untracked.md' ]"
 check "이 레포의 SessionStart 가 봉인을 건다"  "grep -qF 'seal_reviews.sh' '$HERE/.claude/settings.json'"
+chmod -R u+w "$RR" "$SEAL_G" "$SEAL_T" 2>/dev/null || true   # 읽기 전용 파일이 남으면 끝의 rm -rf 가 지우지 못한다
 
 # ===== 에이전트원칙과 README와 스킬 문서의 문구 계약 =====
 # 스캐폴드를 실행하지 않고 문서끼리의 계약만 본다.
@@ -666,6 +736,15 @@ echo "    리마인더 $REMIND_N 자, 원칙 사본과 상시 보기 합계 $ALW
 check "리마인더가 217자 이하다" "[ -s \"\$REMIND_TXT\" ] && [ \"\$REMIND_N\" -le 217 ]"
 check "원칙 사본과 상시 보기의 합이 9,600자 미만이다" "[ -s \"\$VIEW\" ] && [ \"\$ALWAYS_N\" -lt 9600 ]"
 
+echo "[상시 지시 — 위임 리마인더의 묻는 조건]"
+# 위임 리마인더(hooks/delegation_userpromptsubmit.sh)는 맡긴 뒤에도 원칙 `ROLES` 의 「실행 전에 묻」는 조건을 남긴다.
+# 원칙이 그 낱말을 잃거나 훅 문구가 다른 낱말로 바뀌면 두 지시 중 어느 쪽을 따를지 모델이 추정한다.
+DLG_TXT="$BW/delegation.txt"
+printf '{"session_id":"drift","hook_event_name":"UserPromptSubmit","prompt":"알아서 해 줘"}' | bash "$HERE/hooks/delegation_userpromptsubmit.sh" \
+  | json_run 'import json,sys; sys.stdout.write(json.load(sys.stdin)["hookSpecificOutput"]["additionalContext"])' > "$DLG_TXT" || true
+check "원칙 ROLES 에 '실행 전에 묻' 이 있다" "sed -n '/\`ROLES\`/,/\`REVERSIBLE\`/p' \"\$CANON\" | grep -qF '실행 전에 묻'"
+check "위임 리마인더에 '실행 전에 묻는 결정에 해당하지 않으면' 이 있다" "grep -qF '실행 전에 묻는 결정에 해당하지 않으면' \"\$DLG_TXT\""
+
 echo "[스킬 description — 호출 조건만 짧게]"
 # description 은 모든 세션에 실리므로 짧을수록 다른 지시가 덜 밀린다. 기준은 v2 설계 때의 합계 2,002자다
 # (spec 2026-11-13-v2-rebuild-design 「스킬」). 글자 수는 frontmatter 의 description 값으로 센다.
@@ -731,5 +810,78 @@ $LIVE_DOCS
 EOF
 [ -n "$LIVE_ID_BAD" ] && printf '    v1 에만 있던 조항 ID:%s\n' "$LIVE_ID_BAD"
 check "살아 있는 문서가 v1 에만 있던 조항 ID 를 인용하지 않는다" "[ -n \"\$LIVE_DOCS\" ] && [ -z \"\$LIVE_ID_BAD\" ]"
+
+echo "[옛 문장 — 지운 이름을 가리키는 살아 있는 참조]"
+# 옛 이름 목록 OLD_REFS_RE 는 이 파일 앞쪽(REMOVED_SKILLS_RE 옆)에 있다.
+old_ref_hits() {  # $1=파일 → 옛 이름이 든 줄 번호
+  awk '{ sub(/\r$/, "") } /^## / { v1 = (index($0, "## v1 조항 근거") == 1) } !v1 { print NR ":" $0 }' "$1" \
+    | grep -vF '(2026-12-16 이전 문구)' | grep -E "$OLD_REFS_RE" | cut -d: -f1 | tr '\n' ' ' || true
+}
+OLD_FX="$TEST_TMP/old-refs.md"
+printf '%s\n' '`hooks/spec_gate_sessionstart.sh`' '옛 훅 spec_gate_sessionstart (2026-12-16 이전 문구)' '## v1 조항 근거' 'spec_gate_sessionstart' > "$OLD_FX"
+check "옛 이름 검사가 이전 문구 표시와 v1 절 밖의 줄만 잡는다" "[ \"\$(old_ref_hits \"\$OLD_FX\")\" = '1 ' ]"
+OLD_BAD=""
+while IFS= read -r f; do
+  [ -n "$f" ] && [ -f "$HERE/$f" ] || continue
+  # .dc-rebuild/ 는 재건축 단위의 작업 기록(기준·판정)이라 옛 이름을 적은 채 둔다.
+  case "$f" in scripts/test_docs_drift.sh|.dc-rebuild/*) continue ;; esac
+  ref_excluded "$f" && continue
+  h="$(old_ref_hits "$HERE/$f")"
+  [ -n "$h" ] && OLD_BAD="$OLD_BAD [$f: $h]"
+done <<EOF2
+$(printf '%s\n' "$LIVE_DOCS"; cd "$HERE" && git ls-files --cached --others --exclude-standard -- hooks scripts workflows commands evals .claude/settings.json)
+EOF2
+[ -n "$OLD_BAD" ] && printf '    옛 이름이 남은 곳:%s\n' "$OLD_BAD"
+check "옛 이름(spec_gate_sessionstart)을 가리키는 살아 있는 참조가 없다" "[ -n \"\$LIVE_DOCS\" ] && [ -z \"\$OLD_BAD\" ]"
+
+echo "[README — 리마인더 인용과 권한·출력 스타일 안내]"
+# README 가 인용한 매 턴 리마인더는 훅 출력(reply_reminder_userpromptsubmit.sh)과 줄마다 같아야 한다. 문구는 훅에서
+# 읽으므로 훅을 고치면 README 를 따라 고치지 않은 것이 여기서 실패한다.
+RM_MISS=""
+while IFS= read -r l; do
+  [ -n "$l" ] || continue
+  tr -d '\r' < "$README" | grep -qxF -- "$l" || RM_MISS="$RM_MISS [$l]"
+done <<<"$(tr -d '\r' < "$REMIND_TXT")"
+[ -n "$RM_MISS" ] && echo "    README 에 없는 리마인더 줄:$RM_MISS"
+check "README 의 매 턴 리마인더 인용이 훅 출력과 줄마다 같다" "[ -s \"\$REMIND_TXT\" ] && [ -z \"\$RM_MISS\" ]"
+# 위임 리마인더 문구를 README 가 옮겼다면 그 줄도 훅 출력과 같아야 한다.
+if grep -qF -- "$(tr -d '\r' < "$DLG_TXT" | sed 's/\. .*//')" "$README"; then
+  check "README 가 옮긴 위임 리마인더 문구가 훅 출력과 같다" "tr -d '\r' < \"\$README\" | grep -qxF -- \"\$(tr -d '\\r' < \"\$DLG_TXT\")\""
+fi
+# 플러그인은 권한 모드와 허용 규칙을 배포할 수 없어 README 가 사용자 설정 안내를 맡는다(설계 2026-12-16-rebuild 유형 3 「새 구조」 4).
+check "README 에 권한 준비 안내(자동 모드·permissions.allow·~/.claude/settings.json·EnterWorktree)가 있다" \
+  "grep -qF '자동 모드' \"\$README\" && grep -qF 'permissions.allow' \"\$README\" && grep -qF '~/.claude/settings.json' \"\$README\" && grep -qF 'EnterWorktree' \"\$README\""
+# 출력 스타일은 force-for-plugin 을 켜지 않으므로 사용자가 /config 에서 고른다. 이름은 출력 스타일 파일에서 읽는다.
+OS_NAME="$(awk 'NR==1 && /^---\r?$/ { f=1; next } f && /^---\r?$/ { exit } f' "$HERE"/output-styles/*.md | grep -m1 '^name:' | sed 's/^name:[[:space:]]*//; s/\r$//')"
+check "README 에 출력 스타일 이름과 /config 선택 안내가 있다" "[ -n \"\$OS_NAME\" ] && grep -qF -- \"\$OS_NAME\" \"\$README\" && grep -qF '/config' \"\$README\""
+
+echo "[이름 실재 — 원칙·README·스킬이 가리키는 스킬·에이전트 이름]"
+# 실재하는 이름은 skills/·agents/·commands/ 폴더와 docs/ 문서에서 도출한다. 찾는 꼴은 `disciplined-coder:X`·
+# `@agent-disciplined-coder:X` 와, 백틱 안에서 이 플러그인의 스킬·에이전트 이름과 첫 낱말이 같은 이름이다.
+# 다른 플러그인의 이름(brainstorming·kw-doc-formats 등)은 첫 낱말이 달라 보지 않는다. nested-orchestration 은
+# 재건축에서 손대지 않으므로(plan 2026-12-16-rebuild Global Constraints) 대상 문서에서 뺀다.
+OWN_NAMES="$(cd "$HERE" && { ls -d skills/*/ | sed 's#skills/##; s#/$##'; ls agents/*.md commands/*.md workflows/*.js 2>/dev/null | sed 's#.*/##; s#\.[a-z]*$##'; } | sort -u)"
+# 백틱 이름의 첫 낱말은 스킬·에이전트 이름에서만 뽑는다. 워크플로 이름의 첫 낱말(prior)까지 넣으면 기록 종류
+# `prior-art` 같은 이름 아닌 낱말을 잡는다. 워크플로는 `disciplined-coder:X` 꼴로만 가리킨다.
+OWN_PREFIX="$(cd "$HERE" && { ls -d skills/*/ | sed 's#skills/##; s#/$##'; ls agents/*.md | sed 's#.*/##; s#\.md$##'; } | sed 's/-.*//' | sort -u | tr '\n' '|' | sed 's/|$//')"
+name_exists() { grep -qxF -- "$1" <<<"$OWN_NAMES" || [ -f "$HERE/docs/$1.md" ]; }
+NM_SRC="$(cd "$HERE" && ls agent-principles.md README.md skills/*/SKILL.md | grep -v '^skills/nested-orchestration/')"
+NM_FOUND="$(cd "$HERE" && { grep -ohE '(@agent-)?disciplined-coder:[a-z][a-z0-9-]*' $NM_SRC | sed 's/.*://'
+  grep -ohE "\`($OWN_PREFIX)-[a-z0-9-]+\`" $NM_SRC | tr -d '\`'; } | sort -u)"
+NM_BAD=""
+while IFS= read -r n; do
+  [ -n "$n" ] || continue
+  name_exists "$n" || NM_BAD="$NM_BAD $n"
+done <<<"$NM_FOUND"
+[ -n "$NM_BAD" ] && echo "    없는 이름:$NM_BAD"
+check "이름 실재 검사가 이름을 하나 이상 찾는다" "[ -n \"\$NM_FOUND\" ]"
+check "원칙·README·스킬이 가리키는 스킬·에이전트 이름이 실재한다" "[ -z \"\$NM_BAD\" ]"
+
+echo "[저장소 CLAUDE.md — 측정을 미루면 핸드오프에 남긴다]"
+# 2026-12-16 사용자가 측정을 미뤘을 때 「지시를 바꿀 때의 시험」의 재현 시험 지시와 부딪혔다. 그 단락이 미룬 측정을
+# 핸드오프에 남기고 배포 승인 요청에 적으라고 해야 빈틈이 닫힌다(설계 2026-12-16-rebuild 「다른 정리」).
+TEST_PARA="$(doc_sec "$HERE/CLAUDE.md" '에이전트원칙을 고칠 때' | awk '/^\*\*지시를 바꿀 때의 시험\*\*/ { f=1 } /^\*\*판독 페이지\*\*/ { f=0 } f')"
+check "저장소 CLAUDE.md 「지시를 바꿀 때의 시험」에 측정을 미루면 핸드오프에 남기고 배포 승인 요청에 적는다는 문장이 있다" \
+  "grep -F '미루' <<<\"\$TEST_PARA\" | grep -F '핸드오프' | grep -qF '배포 승인'"
 
 echo "----"; echo "PASS=$pass FAIL=$fail"; [ "$fail" -eq 0 ]

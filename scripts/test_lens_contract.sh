@@ -258,4 +258,15 @@ check "설계 결함·반박 렌즈 계약이 approach 지적을 받는다" \
   "example_ok \"\$FX/ap_adv.md\" lens-adversarial 2>/dev/null && example_ok \"\$FX/ap_reb.md\" lens-rebuttal 2>/dev/null"
 check "대조 렌즈 계약은 approach 지적을 받지 않는다" "! example_ok \"\$FX/ap_gr.md\" lens-grounding 2>/dev/null"
 
+echo "[렌즈 보고 — lens-review 「절차」 7번]"
+# 사용자 보고는 결론·올릴 항목·기각 수 한 줄·기준 파일을 읽지 못한 렌즈만 받고, 렌즈별 수와 기각 목록은 리뷰
+# 기록 파일로 보낸다(spec 2026-12-16-rebuild-design 「다른 정리」). 읽지 못한 렌즈는 리뷰가 덮지 못한 범위라 남긴다.
+LR="$HERE/skills/lens-review/SKILL.md"
+LR_S7="$(awk '{ sub(/\r$/, "") } /^## / { f = ($0 == "## 절차") ; next } f && /^7\. /' "$LR" || true)"
+check "lens-review 절차 7번이 기각 수 한 줄만 보고하고 렌즈별 수·기각 목록을 기록 파일로 보낸다" \
+  "grep -qE '지적 [^ ]+건 중 기각 [^ ]+건' <<<\"\$LR_S7\" && grep -qF '기각 목록' <<<\"\$LR_S7\" && grep -qF '기록' <<<\"\$LR_S7\" && ! grep -qF '보고에 렌즈별' <<<\"\$LR_S7\""
+check "lens-review 절차 7번이 기준 파일(CRITERIA)을 읽지 못한 렌즈를 보고에 남긴다" \
+  "grep -qF '읽지 못한' <<<\"\$LR_S7\" && grep -qF 'CRITERIA' <<<\"\$LR_S7\""
+check "lens-review 「기록」이 렌즈별 지적 수를 받는다" "sec_has \"\$LR\" '기록' '렌즈별'"
+
 echo "----"; echo "PASS=$pass FAIL=$fail"; [ "$fail" -eq 0 ]
