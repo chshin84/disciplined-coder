@@ -1,0 +1,14 @@
+{"lens":"lens-grounding","mode":"spec","issues":[
+{"where":"상시 규율 > 원칙 8번 / 완료 기준 첫 항목","type":"contradiction","claim":"원칙의 근거 포인터를 핸드북 하나로 바꾸면 test_docs_drift.sh 의 두 검사(원칙이 domain-korean·domain-discipline 을 가리키는지)가 실패한다. 완료 기준은 FAIL=0 이라고 적었고 이 검사를 고친다는 설계는 없다.","counterpart_file":"scripts/test_docs_drift.sh","counterpart":"check \"에이전트원칙이 그 상세를 가리킨다\" \"grep -qF 'domain-korean' ...\" / check \"에이전트원칙이 그 참고서를 가리킨다\" \"grep -qF 'domain-discipline' ...\""},
+{"where":"상시 규율 > 원칙 6번과 그 아래 문단","type":"contradiction","claim":"6번은 시험하지 않는다는 결정을 유지한다고 적었지만 아래 문단은 1~7번 모두 측정 시험을 거친다고 적었다.","counterpart":"1~7번은 행동이 달라질 수 있는 변경이라 「측정」의 시험을 거친다."},
+{"where":"요구 > 둘째 문단","type":"mismatch","claim":"02a 의 새 요구 넷째(대리·감독 세션의 하위 세션 질문 직접 받기)를 빼고 자동 모드 거부 대응을 넣었으며 뺀 이유가 없다.","counterpart_file":".dc-rebuild/out/02a-requirements.md"},
+{"where":"측정 > 첫 문단","type":"contradiction","claim":"시나리오 11개가 모두 실제 지적에서 나왔다고 적었으나 02a 는 시나리오 2 가 가상 사용자 시험 세션에서 나왔다고 밝혔다.","counterpart_file":".dc-rebuild/out/02a-requirements.md"},
+{"where":"시험 보류 > 예상 비용","type":"mismatch","claim":"항목 합은 100~120달러인데 합계를 110~120달러로 적었고, 시나리오 기준선 30~40달러는 출처에 없다. 승인한 140~180달러와 달라진 근거가 없다.","counterpart_file":".dc-rebuild/out/01-identity.md"},
+{"where":"범주와 구성 > 만드는 사람용 스킬의 분리","type":"contradiction","claim":"승인한 1단계는 만드는 사람용을 일반 세션에서 분리하고 별도 플러그인에 새 이름을 붙인다고 했는데 설계는 분리하지 않기로 바꿨고 승인 사항에 올리지 않았다.","counterpart_file":".dc-rebuild/out/01-identity.md"},
+{"where":"상시 규율 > 조건부 리마인더","type":"contradiction","claim":"승인한 1단계는 위임 범위를 매 턴 리마인더에 다시 싣는 훅인데 설계는 맡기는 표현이 있는 턴에만 싣는다. 달라졌다는 사실이 없다.","counterpart_file":".dc-rebuild/out/01-identity.md"},
+{"where":"조건부 리마인더 > 표현 목록","type":"mismatch","claim":"예시 「쭉 진행」은 시나리오 1 원문 「쭈욱 진행해」와 글자가 달라 문자열 검출에서 빠진다.","counterpart_file":".dc-rebuild/out/02a-requirements.md"},
+{"where":"실험실과 문서 첫 항목 / 완료 기준 다섯째","type":"omission","claim":"옮길 스크립트 경로를 핸드북·replay-judge-criteria·evals/replay/README 도 가리키는데 CLAUDE.md·README 만 맞춘다고 적었다."},
+{"where":"실험실과 문서 넷째 항목","type":"mismatch","claim":"저장소 CLAUDE.md 에 「재현 시험」 절이 없다. 「지시를 바꿀 때의 시험」 단락이다."},
+{"where":"상시 규율 아래 ### 소제목","type":"format","claim":"설계 문서에 ### 소제목을 두었다.","counterpart_file":"skills/managing-docs/references/reading-docs.md","counterpart":"목차는 결론과 수치 없이 개념 명사구로 쓰고 ### 소제목은 두지 마라."}
+],
+"notes":"관찰: (1) 측정에서 출력 스타일을 어떻게 싣는지 설계에 없다. (2) 원칙 4번 '다른 실행 경로를 먼저 찾고'가 안전 검사 우회로 읽힐 여지. (3) 완료 기준에 리마인더 셋째 줄, description 축소, README 수정 판정 항목이 없다. (4) 원칙 2번 낱말이 리마인더 셋째 줄에 없어 맞출 대상이 불분명. (5) test_replay.sh 가 scripts/ 에서 _replay.py 를 찾는다. (6) domain-discipline 포인터는 reading-docs.md 3행과 CLAUDE.md 「지시와 근거의 분리」도 가리킨다. 확인하지 못한 항목: 글자 수(원칙 3,913자, 참고서 크기)."}
