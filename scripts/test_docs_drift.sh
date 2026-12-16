@@ -666,6 +666,15 @@ echo "    리마인더 $REMIND_N 자, 원칙 사본과 상시 보기 합계 $ALW
 check "리마인더가 217자 이하다" "[ -s \"\$REMIND_TXT\" ] && [ \"\$REMIND_N\" -le 217 ]"
 check "원칙 사본과 상시 보기의 합이 9,600자 미만이다" "[ -s \"\$VIEW\" ] && [ \"\$ALWAYS_N\" -lt 9600 ]"
 
+echo "[상시 지시 — 위임 리마인더의 묻는 조건]"
+# 위임 리마인더(hooks/delegation_userpromptsubmit.sh)는 맡긴 뒤에도 원칙 `ROLES` 의 「실행 전에 묻」는 조건을 남긴다.
+# 원칙이 그 낱말을 잃거나 훅 문구가 다른 낱말로 바뀌면 두 지시 중 어느 쪽을 따를지 모델이 추정한다.
+DLG_TXT="$BW/delegation.txt"
+printf '{"session_id":"drift","hook_event_name":"UserPromptSubmit","prompt":"알아서 해 줘"}' | bash "$HERE/hooks/delegation_userpromptsubmit.sh" \
+  | json_run 'import json,sys; sys.stdout.write(json.load(sys.stdin)["hookSpecificOutput"]["additionalContext"])' > "$DLG_TXT" || true
+check "원칙 ROLES 에 '실행 전에 묻' 이 있다" "sed -n '/\`ROLES\`/,/\`REVERSIBLE\`/p' \"\$CANON\" | grep -qF '실행 전에 묻'"
+check "위임 리마인더에 '실행 전에 묻는 결정에 해당하지 않으면' 이 있다" "grep -qF '실행 전에 묻는 결정에 해당하지 않으면' \"\$DLG_TXT\""
+
 echo "[스킬 description — 호출 조건만 짧게]"
 # description 은 모든 세션에 실리므로 짧을수록 다른 지시가 덜 밀린다. 기준은 v2 설계 때의 합계 2,002자다
 # (spec 2026-11-13-v2-rebuild-design 「스킬」). 글자 수는 frontmatter 의 description 값으로 센다.

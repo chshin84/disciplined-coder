@@ -68,6 +68,10 @@
           {
             "type": "command",
             "command": "bash \"${CLAUDE_PLUGIN_ROOT}/hooks/reply_reminder_userpromptsubmit.sh\""
+          },
+          {
+            "type": "command",
+            "command": "bash \"${CLAUDE_PLUGIN_ROOT}/hooks/delegation_userpromptsubmit.sh\""
           }
         ]
       }
