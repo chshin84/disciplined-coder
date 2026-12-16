@@ -1,0 +1,57 @@
+{
+ "lens": "lens-grounding",
+ "mode": "spec",
+ "issues": [
+  {
+   "where": "유형 1 새 구조 3",
+   "type": "contradiction",
+   "claim": "10달러 기준: 새 문구는 상한 없이 맡긴 10달러 이상 실행을 묻지 않아, 12-15 승인 기준(상한 없으면 묶음 추정 합계 10달러 이상일 때 묻기) 유지 선언과 모순"
+  },
+  {
+   "where": "유형 1 새 구조 1, 역할 이전 첫 행",
+   "type": "omission",
+   "claim": "원칙 머리 「REVERSIBLE과 OTHER-SESSIONS는 최우선」 문장이 새 순서(사내 지침 > REVERSIBLE)와 맞지 않는데 처리가 없음"
+  },
+  {
+   "where": "역할 이전 ANSWER-SCOPE 행",
+   "type": "unsupported",
+   "claim": "매 턴 리마인더 첫 줄은 알림을 다루지 않음 — 알림 답의 주인이 사라짐"
+  },
+  {
+   "where": "유형 2 새 구조 3, 봉인 범위 행",
+   "type": "omission",
+   "claim": "managing-docs 「기록 파일 이름 규칙」의 「이어 붙이지 마라」와 lens-review 「기록」의 「커밋된 기록은 고치지 마라」가 고칠 참조에 없음"
+  },
+  {
+   "where": "유형 2 새 구조 2, 세션 시작 표시 행",
+   "type": "omission",
+   "claim": "lens-review 「설계 문서」의 「턴당 1회만 차단」, 「Stop 게이트가 차단한다」 문장이 고칠 참조에 없음"
+  },
+  {
+   "where": "되돌리기, 유형 2 새 구조 3",
+   "type": "contradiction",
+   "claim": "이미 봉인된 작업 브랜치 기록은 읽기 전용 훅이 덧붙임도 거부 — 정정 허용이 성립하지 않음"
+  },
+  {
+   "where": "유형 3 사례 셋째",
+   "type": "unsupported",
+   "claim": "C-4·C-5 는 명령을 넘겼다는 기록이 없음, C-3 만 해당"
+  },
+  {
+   "where": "뺀 항목 문서 은퇴 스크립트 행",
+   "type": "mismatch",
+   "claim": "출처는 「대부분」 의도된 실패, 설계는 47줄 전부로 단정"
+  },
+  {
+   "where": "뺀 항목 표, 승인 사항",
+   "type": "omission",
+   "claim": "1단계 승인안의 실험실 분리와 최상위 인수인계 파일·reply-edit/ 정리가 진행·제외 어디에도 없음"
+  },
+  {
+   "where": "렌즈 보고",
+   "type": "omission",
+   "claim": "lens-review 7번의 「read 가 빈 렌즈」 보고의 새 위치가 없음"
+  }
+ ],
+ "note": "원본 보고는 세션 047871af 의 서브에이전트 보고. 이 파일은 지적 요지만 옮겼다(전문은 세션 기록)."
+}
