@@ -137,6 +137,20 @@ check "근거 검사가 가짜 조항을 잡는다" "[[ \" \$(clause_ref_missing
 check "에이전트원칙이 그 상세를 가리킨다"            "grep -qF 'domain-korean' \"$CANON\""
 check "에이전트원칙이 그 참고서를 가리킨다"   "grep -qF 'domain-discipline' \"$CANON\""
 
+echo "[출력 스타일 — 원칙 출력 머리 문장을 다시 싣는 운반자]"
+# 한국어 답 규칙의 주인은 원칙 「## 출력」 바로 아래 문장이고, 출력 스타일(output-styles/korean-concise.md)은 같은
+# 문장을 시스템 프롬프트 층에 한 번 더 싣는다(spec 2026-12-16-rebuild-design 「다른 정리」). 문장은 여기 박지 않고
+# 원칙 파일에서 읽는다. force-for-plugin 은 켤지 사용자가 정하기 전까지 두지 않는다.
+STYLE="$HERE/output-styles/korean-concise.md"
+CANON_OUT_LINE="$(awk '{ sub(/\r$/, "") } /^## 출력[[:space:]]*$/ { f=1; next } f && NF { print; exit }' "$CANON")"
+STYLE_BODY="$( [ -f "$STYLE" ] && awk '{ sub(/\r$/, "") } NR==1 && /^---$/ { f=1; next } f==1 && /^---$/ { f=2; next } f!=1' "$STYLE" || true)"
+check "출력 스타일(korean-concise)의 한국어 답 문장이 원칙 출력 머리 문장과 같다" \
+  "[ -n \"\$CANON_OUT_LINE\" ] && grep -qxF -- \"\$CANON_OUT_LINE\" <<<\"\$STYLE_BODY\""
+check "출력 스타일(korean-concise)에 결론·합쇼체가 있다" \
+  "grep -qF '결론' <<<\"\$STYLE_BODY\" && grep -qF '합쇼체' <<<\"\$STYLE_BODY\""
+check "출력 스타일(korean-concise)에 force-for-plugin 이 없다" \
+  "[ -f \"\$STYLE\" ] && ! grep -qF 'force-for-plugin' \"\$STYLE\""
+
 echo "[소유 표] 소유는 하나뿐이고 나머지는 가리킨다"
 # 소유 선언을 데이터 파일에 적지 않고 문서에서 도출한다. 자기 소유를 밝히는 문장은
 # 「이 <무엇>은 여기가 소유한다」 한 꼴이고, 그 문장이 놓인 절 제목이 소유 표의 키다. 다른 절을
