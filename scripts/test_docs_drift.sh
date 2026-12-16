@@ -69,6 +69,11 @@ check "lens-review 기록에 옛 렌즈 비교 칸이 있다" "sec_has \"\$LR\" 
 # REMOVED_REF_EXCLUDES 가 소유하고, 참고서의 「v1 조항 근거」 절은 v1 의 근거를 보관하므로 뺀다. 이 검사
 # 파일은 찾을 이름을 적고 있어 뺀다. docs/html-reports/ 는 그때의 결과다.
 REMOVED_SKILLS_RE='dispatching-lenses|review-specs|review-docs'
+
+# 재건축(2026-12-16)이 지우거나 바꾼 이름의 목록은 여기가 소유한다. 원칙 문장은 이번 재건축에서 고치지 않아
+# (plan 2026-12-16-rebuild 「원칙 수정 보류에 따른 조정」) 목록은 지운 훅 하나다. 검사는 아래 「옛 문장」 묶음이고 대상은 LIVE_DOCS 와 실행 코드이고
+# 공통 제외 목록(REMOVED_REF_EXCLUDES), 참고서 「v1 조항 근거」 절, 「(2026-12-16 이전 문구)」를 붙인 줄은 뺀다.
+OLD_REFS_RE='spec_gate_sessionstart'
 ref_excluded() {  # $1=레포 상대 경로 → 공통 제외 목록에 들면 참
   local e
   for e in "${REMOVED_REF_EXCLUDES[@]}"; do
@@ -343,7 +348,8 @@ EOF
 [ -n "$SEC_BAD" ] && printf '    없는 절을 가리키는 곳:%s\n' "$SEC_BAD"
 _json_python || true
 DP() { PYTHONUTF8=1 "${_JSON_PY:-python}" -I "$HERE/scripts/_doc_paths.py" "$@" </dev/null 2>&1 || echo "RUN-ERROR"; }
-DPOUT="$(DP "$HERE" "${REMOVED_REF_EXCLUDES[@]}")"
+# 옛 이름(OLD_REFS_RE)을 가리키는 경로는 「옛 문장」 묶음이 보고하므로 여기서 두 번 세지 않는다.
+DPOUT="$(DP "$HERE" "${REMOVED_REF_EXCLUDES[@]}" | grep -vE "$OLD_REFS_RE" || true)"
 grep -v '^CHECKED ' <<<"$DPOUT" | sed 's/^/    깨진 경로: /' || true
 check "경로 후보와 절 참조를 하나 이상 확인했다" "grep -qE '^CHECKED [1-9]' <<<\"\$DPOUT\" && [ \"\$SEC_N\" -gt 0 ]"
 check "문서가 가리키는 경로와 「」 절이 실재한다" "[ -z \"\$SEC_BAD\" ] && [ \"\$(grep -vc '^CHECKED ' <<<\"\$DPOUT\" || true)\" = 0 ]"
@@ -804,5 +810,78 @@ $LIVE_DOCS
 EOF
 [ -n "$LIVE_ID_BAD" ] && printf '    v1 에만 있던 조항 ID:%s\n' "$LIVE_ID_BAD"
 check "살아 있는 문서가 v1 에만 있던 조항 ID 를 인용하지 않는다" "[ -n \"\$LIVE_DOCS\" ] && [ -z \"\$LIVE_ID_BAD\" ]"
+
+echo "[옛 문장 — 지운 이름을 가리키는 살아 있는 참조]"
+# 옛 이름 목록 OLD_REFS_RE 는 이 파일 앞쪽(REMOVED_SKILLS_RE 옆)에 있다.
+old_ref_hits() {  # $1=파일 → 옛 이름이 든 줄 번호
+  awk '{ sub(/\r$/, "") } /^## / { v1 = (index($0, "## v1 조항 근거") == 1) } !v1 { print NR ":" $0 }' "$1" \
+    | grep -vF '(2026-12-16 이전 문구)' | grep -E "$OLD_REFS_RE" | cut -d: -f1 | tr '\n' ' ' || true
+}
+OLD_FX="$TEST_TMP/old-refs.md"
+printf '%s\n' '`hooks/spec_gate_sessionstart.sh`' '옛 훅 spec_gate_sessionstart (2026-12-16 이전 문구)' '## v1 조항 근거' 'spec_gate_sessionstart' > "$OLD_FX"
+check "옛 이름 검사가 이전 문구 표시와 v1 절 밖의 줄만 잡는다" "[ \"\$(old_ref_hits \"\$OLD_FX\")\" = '1 ' ]"
+OLD_BAD=""
+while IFS= read -r f; do
+  [ -n "$f" ] && [ -f "$HERE/$f" ] || continue
+  # .dc-rebuild/ 는 재건축 단위의 작업 기록(기준·판정)이라 옛 이름을 적은 채 둔다.
+  case "$f" in scripts/test_docs_drift.sh|.dc-rebuild/*) continue ;; esac
+  ref_excluded "$f" && continue
+  h="$(old_ref_hits "$HERE/$f")"
+  [ -n "$h" ] && OLD_BAD="$OLD_BAD [$f: $h]"
+done <<EOF2
+$(printf '%s\n' "$LIVE_DOCS"; cd "$HERE" && git ls-files --cached --others --exclude-standard -- hooks scripts workflows commands evals .claude/settings.json)
+EOF2
+[ -n "$OLD_BAD" ] && printf '    옛 이름이 남은 곳:%s\n' "$OLD_BAD"
+check "옛 이름(spec_gate_sessionstart)을 가리키는 살아 있는 참조가 없다" "[ -n \"\$LIVE_DOCS\" ] && [ -z \"\$OLD_BAD\" ]"
+
+echo "[README — 리마인더 인용과 권한·출력 스타일 안내]"
+# README 가 인용한 매 턴 리마인더는 훅 출력(reply_reminder_userpromptsubmit.sh)과 줄마다 같아야 한다. 문구는 훅에서
+# 읽으므로 훅을 고치면 README 를 따라 고치지 않은 것이 여기서 실패한다.
+RM_MISS=""
+while IFS= read -r l; do
+  [ -n "$l" ] || continue
+  tr -d '\r' < "$README" | grep -qxF -- "$l" || RM_MISS="$RM_MISS [$l]"
+done <<<"$(tr -d '\r' < "$REMIND_TXT")"
+[ -n "$RM_MISS" ] && echo "    README 에 없는 리마인더 줄:$RM_MISS"
+check "README 의 매 턴 리마인더 인용이 훅 출력과 줄마다 같다" "[ -s \"\$REMIND_TXT\" ] && [ -z \"\$RM_MISS\" ]"
+# 위임 리마인더 문구를 README 가 옮겼다면 그 줄도 훅 출력과 같아야 한다.
+if grep -qF -- "$(tr -d '\r' < "$DLG_TXT" | sed 's/\. .*//')" "$README"; then
+  check "README 가 옮긴 위임 리마인더 문구가 훅 출력과 같다" "tr -d '\r' < \"\$README\" | grep -qxF -- \"\$(tr -d '\\r' < \"\$DLG_TXT\")\""
+fi
+# 플러그인은 권한 모드와 허용 규칙을 배포할 수 없어 README 가 사용자 설정 안내를 맡는다(설계 2026-12-16-rebuild 유형 3 「새 구조」 4).
+check "README 에 권한 준비 안내(자동 모드·permissions.allow·~/.claude/settings.json·EnterWorktree)가 있다" \
+  "grep -qF '자동 모드' \"\$README\" && grep -qF 'permissions.allow' \"\$README\" && grep -qF '~/.claude/settings.json' \"\$README\" && grep -qF 'EnterWorktree' \"\$README\""
+# 출력 스타일은 force-for-plugin 을 켜지 않으므로 사용자가 /config 에서 고른다. 이름은 출력 스타일 파일에서 읽는다.
+OS_NAME="$(awk 'NR==1 && /^---\r?$/ { f=1; next } f && /^---\r?$/ { exit } f' "$HERE"/output-styles/*.md | grep -m1 '^name:' | sed 's/^name:[[:space:]]*//; s/\r$//')"
+check "README 에 출력 스타일 이름과 /config 선택 안내가 있다" "[ -n \"\$OS_NAME\" ] && grep -qF -- \"\$OS_NAME\" \"\$README\" && grep -qF '/config' \"\$README\""
+
+echo "[이름 실재 — 원칙·README·스킬이 가리키는 스킬·에이전트 이름]"
+# 실재하는 이름은 skills/·agents/·commands/ 폴더와 docs/ 문서에서 도출한다. 찾는 꼴은 `disciplined-coder:X`·
+# `@agent-disciplined-coder:X` 와, 백틱 안에서 이 플러그인의 스킬·에이전트 이름과 첫 낱말이 같은 이름이다.
+# 다른 플러그인의 이름(brainstorming·kw-doc-formats 등)은 첫 낱말이 달라 보지 않는다. nested-orchestration 은
+# 재건축에서 손대지 않으므로(plan 2026-12-16-rebuild Global Constraints) 대상 문서에서 뺀다.
+OWN_NAMES="$(cd "$HERE" && { ls -d skills/*/ | sed 's#skills/##; s#/$##'; ls agents/*.md commands/*.md workflows/*.js 2>/dev/null | sed 's#.*/##; s#\.[a-z]*$##'; } | sort -u)"
+# 백틱 이름의 첫 낱말은 스킬·에이전트 이름에서만 뽑는다. 워크플로 이름의 첫 낱말(prior)까지 넣으면 기록 종류
+# `prior-art` 같은 이름 아닌 낱말을 잡는다. 워크플로는 `disciplined-coder:X` 꼴로만 가리킨다.
+OWN_PREFIX="$(cd "$HERE" && { ls -d skills/*/ | sed 's#skills/##; s#/$##'; ls agents/*.md | sed 's#.*/##; s#\.md$##'; } | sed 's/-.*//' | sort -u | tr '\n' '|' | sed 's/|$//')"
+name_exists() { grep -qxF -- "$1" <<<"$OWN_NAMES" || [ -f "$HERE/docs/$1.md" ]; }
+NM_SRC="$(cd "$HERE" && ls agent-principles.md README.md skills/*/SKILL.md | grep -v '^skills/nested-orchestration/')"
+NM_FOUND="$(cd "$HERE" && { grep -ohE '(@agent-)?disciplined-coder:[a-z][a-z0-9-]*' $NM_SRC | sed 's/.*://'
+  grep -ohE "\`($OWN_PREFIX)-[a-z0-9-]+\`" $NM_SRC | tr -d '\`'; } | sort -u)"
+NM_BAD=""
+while IFS= read -r n; do
+  [ -n "$n" ] || continue
+  name_exists "$n" || NM_BAD="$NM_BAD $n"
+done <<<"$NM_FOUND"
+[ -n "$NM_BAD" ] && echo "    없는 이름:$NM_BAD"
+check "이름 실재 검사가 이름을 하나 이상 찾는다" "[ -n \"\$NM_FOUND\" ]"
+check "원칙·README·스킬이 가리키는 스킬·에이전트 이름이 실재한다" "[ -z \"\$NM_BAD\" ]"
+
+echo "[저장소 CLAUDE.md — 측정을 미루면 핸드오프에 남긴다]"
+# 2026-12-16 사용자가 측정을 미뤘을 때 「지시를 바꿀 때의 시험」의 재현 시험 지시와 부딪혔다. 그 단락이 미룬 측정을
+# 핸드오프에 남기고 배포 승인 요청에 적으라고 해야 빈틈이 닫힌다(설계 2026-12-16-rebuild 「다른 정리」).
+TEST_PARA="$(doc_sec "$HERE/CLAUDE.md" '에이전트원칙을 고칠 때' | awk '/^\*\*지시를 바꿀 때의 시험\*\*/ { f=1 } /^\*\*판독 페이지\*\*/ { f=0 } f')"
+check "저장소 CLAUDE.md 「지시를 바꿀 때의 시험」에 측정을 미루면 핸드오프에 남기고 배포 승인 요청에 적는다는 문장이 있다" \
+  "grep -F '미루' <<<\"\$TEST_PARA\" | grep -F '핸드오프' | grep -qF '배포 승인'"
 
 echo "----"; echo "PASS=$pass FAIL=$fail"; [ "$fail" -eq 0 ]

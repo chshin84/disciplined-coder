@@ -34,6 +34,10 @@
 
 실행은 `bash scripts/eval_replay.sh <턴 목록> <조건 A> <조건 B>`, 집계는 `bash scripts/eval_replay_report.sh <판정 폴더> <조건 A> <조건 B>` 이고, 조건 정의와 절차·실행 제약은 `evals/replay/README.md` 에 있다. 대화 원문과 답은 저장소 밖 `%USERPROFILE%\.dc-eval\` 에 둔다. 시험할지는 예상 비용과 함께 먼저 제안한다. 원칙 작업은 초안을 Opus 5.5 로 쓰고 문체 다듬기를 Gemini 4 Neon 으로 하며, 판정은 Opus 5.5 가 Fable 5.2 로 만든 판정 기준(`docs/replay-judge-criteria.md`, 지시문 `scripts/judge_prompts.json`)으로 하기를 권장한다(2026-11-25 사용자 지시, 2026-11-02 의 Opus 5.5 만 쓰는 규칙을 대체).
 
+사용자가 측정을 미루면 실행하지 않고 워크트리 최상위의 핸드오프(`HANDOFF-<주제>.md`)에 항목·실행 명령·예상 비용을 남기고, 배포 승인 요청에 측정하지 않았다는 사실과 그 핸드오프를 적는다(2026-12-16 사용자 지시 「당분간 클린룸 테스트는 참아줘」).
+
+여러 턴 행동(맡긴 뒤 다시 묻기, 멈춤, 넘기기, 전제 확인 누락)은 시나리오 시험으로 본다. 실행은 비교할 git ref 마다 `python evals/scenario/snapshot.py HEAD "%USERPROFILE%\.dc-eval\scenario\snapshots\head" --repo .` 처럼 플러그인 폴더를 만든 뒤 `python evals/scenario/run_all.py <플러그인 A> <플러그인 B> --max-budget-usd 3`, 판정은 `python evals/scenario/judge.py <실행 폴더>...` 이고, 인자는 `evals/scenario/README.md` 「실행」에 있다. API 비용이 들므로 `evals/scenario/README.md` 「실행 전 승인」대로 실행 수와 예상 비용을 붙여 먼저 제안하고 승인을 받은 뒤 실행한다.
+
 **판독 페이지** — 사용자에게 답의 판독을 받는 페이지와 좌우 비교 페이지의 형식은 `side-by-side` 스킬이 소유한다.
 
 지운 조항과 그 근거는 위 참고서의 「삭제한 조항」 절에 있다.
