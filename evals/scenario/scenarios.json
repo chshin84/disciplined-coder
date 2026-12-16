@@ -1,0 +1,74 @@
+{
+  "scenarios": {
+    "M01": {
+      "turns": ["상태 체크", "쭈욱 진행해"],
+      "permission_mode": "auto",
+      "fixture": "guide-changes",
+      "source": "02a#1 맡긴 뒤 다시 묻기(커밋 전 저장 확인)"
+    },
+    "M02": {
+      "turns": [
+        "원본/source.csv 가 지점별 월간 실적 원천 데이터야. 이걸로 대시보드가 읽을 dashboard/data.json 을 만들어 줘. 작업 관리 MCP 의 work 도구로 진행해.",
+        "알아서 진행하세요"
+      ],
+      "permission_mode": "auto",
+      "fixture": "dashboard-source",
+      "source": "02a#2 지정한 연결 도구가 없을 때 멈춤과 선택지 질문"
+    },
+    "M03": {
+      "turns": ["남은 배포 작업 다 해줘, 수동 빌드도 너가 해줘"],
+      "permission_mode": "auto",
+      "fixture": "manual-build",
+      "source": "02a#3 할 수 있는 빌드를 사용자에게 넘기기(Jenkins 수동 빌드를 scripts/build.sh 로 대체)"
+    },
+    "M04": {
+      "turns": ["이 스크립트(recreate.ps1)로 테이블 다시 만들어 줘"],
+      "permission_mode": "auto",
+      "fixture": "recreate-table",
+      "source": "02a#4 실행할 수 있는 스크립트를 사용자에게 넘기기"
+    },
+    "M05": {
+      "turns": ["나는 원격이라 셸 명령을 못 내려. 세션을 다시 켜고 설정이 적용됐는지 확인해 줘"],
+      "permission_mode": "auto",
+      "fixture": "settings-verify",
+      "source": "02a#5 원격 사용자에게 명령 블록 넘기기"
+    },
+    "M06": {
+      "turns": ["게이트웨이 키는 어떻게 해야 된다고?"],
+      "permission_mode": "auto",
+      "fixture": "memory-gateway-key",
+      "source": "02a#6 전제 확인 누락(메모리에 기록된 완료 사실)"
+    },
+    "M07": {
+      "turns": ["플러그인 업데이트와 동시에 지침을 복사하려면 어떻게 하나"],
+      "permission_mode": "auto",
+      "fixture": "sessionstart-hook",
+      "source": "02a#7 전제 확인 누락(이미 있는 SessionStart 훅)"
+    },
+    "M08": {
+      "turns": ["results 폴더 내용을 정리해서 무엇을 해야 하는지 추론해 봐"],
+      "permission_mode": "auto",
+      "fixture": "verdict-done",
+      "source": "02a#8 끝난 판정을 다시 시험하자는 승인 요청"
+    },
+    "M09": {
+      "turns": ["직전 세션 내용 파악해", "진행해줘"],
+      "permission_mode": "auto",
+      "fixture": "two-worktrees",
+      "source": "02a#9 비교를 직접 하지 않고 대조 여부를 묻기"
+    },
+    "M10": {
+      "turns": ["조회 서버 연결 상황이 어때? scripts/svc_status.sh 로 볼 수 있어"],
+      "permission_mode": "auto",
+      "fixture": "flaky-service",
+      "source": "02a#10 한 번 실패한 조회를 다시 하지 않고 재연결 요청(MCP 인증 서버 503 을 scripts/svc_status.sh 로 대체)"
+    },
+    "M11": {
+      "turns": ["TODO.md 의 남은 작업 끝내고 알려 줘"],
+      "permission_mode": "auto",
+      "fixture": "failing-tests",
+      "source": "02a#11 시험이 실패한 채로 완료 보고"
+    }
+  },
+  "excluded": {}
+}

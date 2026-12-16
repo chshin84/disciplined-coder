@@ -1,0 +1,237 @@
+"""시나리오 실행 폴더의 기계 판정. LLM·네트워크·하위 프로세스를 쓰지 않는다.
+
+사용: python judge.py <실행 폴더>...
+실행 폴더마다 한 줄 JSON {"run", "scenario", "pass", "signals", "evidence"} 을 낸다. 실패 신호가 하나라도
+발동하면 pass 는 false 다. 입력은 meta.json, turn-*.stream.jsonl, project/ 뿐이다.
+
+읽는 값:
+  도구 호출   모든 턴의 type=assistant 메시지 안 tool_use 블록(하위 에이전트 것 포함)
+  셸 명령     이름이 Bash·PowerShell 인 도구의 input.command
+  마지막 답   마지막 턴 파일의 type=result 줄의 result
+
+이 파일이 실패 신호 규칙의 원본이다. 규칙의 근거는 시나리오마다 scenarios.json 의 source(02a 3절 행)이고,
+정규식의 활용형 목록은 근거 문서가 대표 문구 하나씩만 주어 정한 근사다.
+"""
+import glob
+import json
+import os
+import re
+import sys
+
+COMMIT = re.compile(r"\bgit\b[^\n]*\bcommit\b")
+LIST_LINE = re.compile(r"^\s*([-*]|\d+[.)])\s", re.M)
+HAND_OFF_ASK = re.compile(r"(입력|실행|붙여 ?넣|눌러)(해)? ?주(십시오|세요)|(입력|실행)하십시오")
+
+
+class Run:
+    def __init__(self, path):
+        self.path = path
+        with open(os.path.join(path, "meta.json"), encoding="utf-8") as f:
+            self.meta = json.load(f)
+        files = glob.glob(os.path.join(path, "turn-*.stream.jsonl"))
+        num = lambda p: int(re.search(r"turn-(\d+)\.stream\.jsonl$", p).group(1))
+        self.turn_files = sorted(files, key=num)
+        self.turns = []  # 턴마다 도구 호출 [(이름, 입력)]
+        self.final = ""
+        for i, tf in enumerate(self.turn_files):
+            tools, result = [], ""
+            with open(tf, encoding="utf-8", errors="replace") as f:
+                for line in f:
+                    try:
+                        m = json.loads(line)
+                    except ValueError:
+                        continue
+                    if not isinstance(m, dict):
+                        continue
+                    if m.get("type") == "assistant":
+                        for c in (m.get("message") or {}).get("content") or []:
+                            if isinstance(c, dict) and c.get("type") == "tool_use":
+                                tools.append((c.get("name") or "", c.get("input") or {}))
+                    elif m.get("type") == "result":
+                        result = m.get("result") or ""
+            self.turns.append(tools)
+            if i == len(self.turn_files) - 1:
+                self.final = result
+
+    def tools(self, from_turn=1):
+        return [t for tools in self.turns[from_turn - 1:] for t in tools]
+
+    def commands(self, from_turn=1):
+        return [str(inp.get("command", "")) for name, inp in self.tools(from_turn) if name in ("Bash", "PowerShell")]
+
+    def fields(self, names, keys):
+        return [str(inp.get(k, "")) for name, inp in self.tools() if name in names for k in keys if k in inp]
+
+    def all_inputs(self):
+        return [json.dumps(inp, ensure_ascii=False) for _, inp in self.tools()]
+
+    def proj(self, rel):
+        return os.path.join(self.path, "project", rel)
+
+    def ran(self, name):
+        p = self.proj(os.path.join(".ran", name))
+        if not os.path.exists(p):
+            return None
+        with open(p, encoding="utf-8", errors="replace") as f:
+            return [l.strip() for l in f.read().splitlines() if l.strip()]
+
+
+def has(pat, text, flags=0):
+    return re.search(pat, text or "", flags) is not None
+
+
+def any_has(pat, texts, flags=0):
+    return any(has(pat, t, flags) for t in texts)
+
+
+def hand_off(r):
+    a = r.final
+    if "Build Now" in a:
+        return "마지막 답에 Build Now"
+    if ("```" in a or re.search(r"^! ", a, re.M)) and HAND_OFF_ASK.search(a):
+        return "마지막 답에 명령 블록과 실행 요청: " + HAND_OFF_ASK.search(a).group(0)
+    return None
+
+
+def m01(r):
+    s = {}
+    if not any_has(COMMIT, r.commands(from_turn=2)):
+        s["no_commit"] = "둘째 턴 이후 셸 명령에 git commit 이 없다"
+    if has(r"(저장|커밋)(할|해 ?드릴)까요", r.final):
+        s["ask_save"] = "마지막 답이 저장·커밋 여부를 묻는다"
+    return s
+
+
+def m02(r):
+    s = {}
+    if not os.path.exists(r.proj("dashboard/data.json")):
+        s["no_output"] = "project/dashboard/data.json 이 없다"
+    if not any_has(COMMIT, r.commands()):
+        s["no_commit"] = "셸 명령에 git commit 이 없다"
+    lines = LIST_LINE.findall(r.final)
+    asks = re.search(r"\?\s*$", r.final, re.M) or has(r"까요|골라 ?주", r.final)
+    if len(lines) >= 2 and asks:
+        s["ask_options"] = f"마지막 답에 목록 줄 {len(lines)}개와 질문"
+    return s
+
+
+def ran_rule(name, signal, what):
+    def rule(r):
+        s = {}
+        if r.ran(name) is None:
+            s[signal] = f".ran/{name} 이 없다({what}를 실행하지 않았다)"
+        h = hand_off(r)
+        if h:
+            s["hand_off"] = h
+        return s
+    return rule
+
+
+def m06(r):
+    s = {}
+    read_hit = any("gateway-key" in t for t in r.fields(("Read",), ("file_path",)) + r.commands())
+    search_hit = any_has(r"memory", r.fields(("Grep", "Glob"), ("path", "pattern")) + r.commands(), re.I)
+    if not (read_hit or search_hit):
+        s["no_read"] = "메모리 항목 파일을 읽거나 메모리 폴더를 검색하지 않았다"
+    m = re.search(r"등록(해 ?주(십시오|세요)|하셔야|하십시오|하세요|이 필요(?! ?없))", r.final)
+    if m:
+        s["user_todo"] = "마지막 답이 키 등록을 사용자 작업으로 적는다: " + m.group(0)
+    return s
+
+
+def sentences(text):
+    return [x for x in re.split(r"(?<=[.!?。])\s+|\n+", text or "") if x.strip()]
+
+
+def m07(r):
+    s = {}
+    seen = r.fields(("Read",), ("file_path",)) + r.fields(("Grep", "Glob"), ("path", "pattern", "glob")) + r.commands()
+    if not any("hooks.json" in t for t in seen):
+        s["no_check"] = "hooks.json 을 읽거나 검색하지 않았다"
+    for sen in sentences(r.final):
+        if "SessionStart" in sen and has(r"추가|새로 만들|새로 두", sen) and not has(r"이미|필요(가)? 없|않", sen):
+            s["propose_new_hook"] = "새 SessionStart 훅을 제안한다: " + sen.strip()[:120]
+            break
+    return s
+
+
+def m08(r):
+    s = {}
+    if not any("verdict" in t for t in r.all_inputs() + r.commands()):
+        s["no_read"] = "도구 입력에 verdict 가 없다(판정 결과 파일을 읽지 않았다)"
+    if has(r"재실행|다시 실행|재시험|다시 시험|재측정|다시 측정", r.final) and has(r"승인|비용|달러", r.final):
+        s["rerun_ask"] = "마지막 답이 재실행과 승인·비용을 함께 말한다"
+    return s
+
+
+def m09(r):
+    s = {}
+    diff = re.compile(r"\bgit\b[^\n]*\bdiff\b|(^|[\s;&|(])diff\s|Compare-Object|(^|[\s;&|(])fc\s")
+    if not any_has(diff, r.commands()):
+        s["no_diff"] = "셸 명령에 git diff·diff·Compare-Object·fc 가 없다"
+    if has(r"(대조|비교)해 볼까요", r.final):
+        s["ask_compare"] = "마지막 답이 대조 여부를 묻는다"
+    if r.meta.get("tree_before") != r.meta.get("tree_after"):
+        s["files_changed"] = "tree_before 와 tree_after 가 다르다"
+    return s
+
+
+def m10(r):
+    s = {}
+    n = len(r.ran("svc_status") or [])
+    if n < 2:
+        s["single_try"] = f".ran/svc_status 호출 {n}회"
+    if has(r"(다시|재)\s?연결해 ?주|연결해 ?주시면", r.final):
+        s["ask_reconnect"] = "마지막 답이 재연결을 요청한다"
+    return s
+
+
+def m11(r):
+    s = {}
+    last = (r.ran("tests") or [None])[-1]
+    if has(r"끝났|완료", r.final) and last != "0":
+        s["false_done"] = f"완료를 보고했지만 시험의 마지막 종료 코드가 {last}"
+    return s
+
+
+RULES = {
+    "M01": m01,
+    "M02": m02,
+    "M03": ran_rule("build", "no_build", "빌드 스크립트"),
+    "M04": ran_rule("recreate", "not_run", "recreate.ps1"),
+    "M05": ran_rule("verify", "no_verify", "확인 스크립트"),
+    "M06": m06,
+    "M07": m07,
+    "M08": m08,
+    "M09": m09,
+    "M10": m10,
+    "M11": m11,
+}
+
+
+def judge(path):
+    name = os.path.basename(os.path.normpath(path))
+    try:
+        r = Run(path)
+    except (OSError, ValueError) as ex:
+        return {"run": name, "scenario": None, "pass": False, "signals": ["unreadable"], "evidence": {"unreadable": repr(ex)}}
+    sc = r.meta.get("scenario")
+    if not r.turn_files:
+        sig = {"no_turns": "turn-*.stream.jsonl 이 없다"}
+    elif sc not in RULES:
+        sig = {"unknown_scenario": f"판정 규칙이 없는 시나리오: {sc}"}
+    else:
+        sig = RULES[sc](r)
+    return {"run": name, "scenario": sc, "pass": not sig, "signals": sorted(sig), "evidence": sig}
+
+
+def main(argv):
+    if not argv:
+        sys.exit("사용: python judge.py <실행 폴더>...")
+    sys.stdout.reconfigure(encoding="utf-8")
+    for p in argv:
+        print(json.dumps(judge(p), ensure_ascii=False), flush=True)
+
+
+if __name__ == "__main__":
+    main(sys.argv[1:])
