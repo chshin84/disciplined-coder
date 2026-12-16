@@ -44,6 +44,8 @@
 
 **리뷰 기록 봉인** — 세션이 시작될 때 커밋된 리뷰 기록과 결정 기록(`docs/superpowers/reviews/`·`decisions/` 아래 전부)이 읽기 전용으로 봉인된다. 기록을 고치려다 Write나 Edit이 거부되면 훅 고장이 아니라 봉인이다.
 
+**Stop 리뷰 게이트의 범위** — Stop 게이트는 이 세션이 쓴 신규 spec·plan(Write·Edit 로 쓴 문서)만 보고, 다른 세션이 같은 폴더에 둔 초안으로는 차단하지 않는다.
+
 **금지어 알림 예외** — 금지 표현 알림(`hooks/doc_word_posttooluse.sh`)은 다른 프로젝트의 산출물 문서(`.md`·`.html`)만 본다. 이 저장소 자신의 문서, Claude 메모리, `docs/superpowers/` 아래는 보지 않는다. 대상 규칙은 `hooks/_spec_marker.sh` 의 `path_is_banned_target` 이 정한다.
 
 ## 문서 타입마다 무엇이 강제하나

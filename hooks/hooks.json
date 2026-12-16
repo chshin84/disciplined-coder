@@ -20,15 +20,6 @@
             "timeout": 110
           }
         ]
-      },
-      {
-        "matcher": "startup|resume|clear",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "bash \"${CLAUDE_PLUGIN_ROOT}/hooks/spec_gate_sessionstart.sh\""
-          }
-        ]
       }
     ],
     "PreToolUse": [

@@ -102,13 +102,6 @@ check "커밋된 미리뷰 spec(HEAD) → block(Fix C)"   "stop '{\"cwd\":\"$G3\
 printf 'draft committed\n<!-- spec-review: passed -->\n' > "$G3/docs/superpowers/specs/sneaky.md"
 check "HEAD spec에 마커 추가 후 → 통과(Fix C)"    "[ -z \"\$(stop '{\"cwd\":\"$G3\"}')\" ]"
 
-# 세션이 시작되기 전에 만든 초안은 이 세션의 작업이 아니다. 표시 파일에 적힌 목록이 그 초안이다.
-# 표시가 없으면 지금처럼 전부 본다.
-G4="$(mktemp -d)"; ( cd "$G4" && git init -q && git config user.email t@t && git config user.name t )
-mkdir -p "$G4/docs/superpowers/specs"; printf 'old draft\n' > "$G4/docs/superpowers/specs/old.md"
-touch -d '2000-01-01' "$G4/docs/superpowers/specs/old.md"
-check "세션 표시가 없으면 전부 본다"        "stop '{\"cwd\":\"$G4\",\"session_id\":\"s10\"}' | grep -q '\"block\"'"
-
 echo "[readonly-pre — 읽기 전용 파일은 고치지 않는다]"
 RPRE="$HERE/hooks/readonly_pretooluse.sh"
 rpre() { printf '%s' "$1" | bash "$RPRE"; }
@@ -120,17 +113,52 @@ check "쓸 수 있는 파일 → 무출력"               "[ -z \"\$(rpre '$(J "
 check "없는 파일 → 무출력"                     "[ -z \"\$(rpre '$(J "$RO/nope.md")')\" ]"
 check "상대경로(현재 폴더 기준) 읽기 전용 → deny" "( cd '$RO' && printf '%s' '$(J "sealed.md")' | bash '$RPRE' ) | grep -qF '\"permissionDecision\":\"deny\"'"
 
-echo "[spec-gate-sessionstart — 세션 시작 표시만 만들고 아무것도 내지 않는다]"
-CSTA="$HERE/hooks/spec_gate_sessionstart.sh"
-JSU() { printf '{"session_id":"%s","hook_event_name":"SessionStart","source":"%s"}' "$1" "$2"; }
-check "세션 시작은 아무것도 안 낸다"           "[ -z \"\$(printf '%s' '$(JSU st0 startup)' | bash '$CSTA')\" ]"
-# 수정 시각을 옛날로 돌리면 7일 지난 표시 지우기에 걸리므로 내용으로 본다.
-printf 'keep\n' > "$TMPDIR/disciplined-coder/session-start-st1"
-printf '%s' "$(JSU st1 startup)" | bash "$CSTA" || true
-check "있는 표시는 다시 쓰지 않는다"          "[ \"\$(cat \"\$TMPDIR/disciplined-coder/session-start-st1\")\" = keep ]"
-printf '%s' "$(JSU st2 resume)" | bash "$CSTA" || true
-printf '%s' "$(JSU st3 clear)" | bash "$CSTA" || true
-check "resume·clear 에서도 표시가 없으면 만든다" "[ -e \"\$TMPDIR/disciplined-coder/session-start-st2\" ] && [ -e \"\$TMPDIR/disciplined-coder/session-start-st3\" ]"
+echo "[spec-writes — Stop 게이트는 이 세션이 쓴 spec·plan 만 본다]"
+# PostToolUse 훅이 세션 id 별 쓰기 목록(spec-writes-<session_id>)에 저장소 기준 상대 경로를 남기고, Stop 은
+# session_id 가 있으면 그 목록에 있는 신규·HEAD 추가 문서만 본다. 훅 입력의 file_path 는 Windows 형식이므로
+# cygpath 가 있으면 Windows 형식(C:\...)으로 넣는다. 훅 프로세스의 현재 폴더는 픽스처 저장소 밖이다.
+SW="$TMPDIR/disciplined-coder"
+SWA=aaaa-1111; SWB=bbbb-2222
+winp() { if command -v cygpath >/dev/null 2>&1; then cygpath -w "$1"; else printf '%s' "$1"; fi; }
+jbs() { local s="$1"; printf '%s' "${s//\\/\\\\}"; }   # JSON 문자열 안의 역슬래시
+# $1=session_id(빈 값이면 필드 생략) $2=cwd $3=file_path
+JW() { local f=""; [ -n "$1" ] && f="\"session_id\":\"$1\","; printf '{%s"cwd":"%s","hook_event_name":"PostToolUse","tool_name":"Write","tool_input":{"file_path":"%s","content":"x"}}' "$f" "$(jbs "$2")" "$(jbs "$3")"; }
+# $1=session_id(빈 값이면 필드 생략) $2=cwd $3=추가 필드
+JST() { local f=""; [ -n "$1" ] && f="\"session_id\":\"$1\","; printf '{%s"cwd":"%s","hook_event_name":"Stop"%s}' "$f" "$(jbs "$2")" "${3:-}"; }
+ptuw() { ( cd "$OUTSIDE" && printf '%s' "$1" | CLAUDE_PROJECT_DIR="$2" bash "$PTU" ); }
+stopw() { ( cd "$OUTSIDE" && printf '%s' "$1" | bash "$STOP" ); }
+SG="$(mktemp -d)"; ( cd "$SG" && git init -q && git config user.email t@t && git config user.name t && git config core.autocrlf false && printf 'seed\n' > README.md && git add -A && git commit -qm seed )
+mkdir -p "$SG/docs/superpowers/plans" "$SG/docs/superpowers/specs"; WSG="$(winp "$SG")"
+printf 'draft\n' > "$SG/docs/superpowers/plans/x.md"
+check "Windows 경로 Write → 리뷰 지시는 지금처럼 나온다" "ptuw '$(JW "$SWA" "$WSG" "$WSG\\docs\\superpowers\\plans\\x.md")' '$SG' | grep -q additionalContext"
+check "쓰기 목록이 저장소 기준 상대 경로 한 줄이다"   "[ \"\$(cat '$SW/spec-writes-$SWA')\" = 'docs/superpowers/plans/x.md' ]"
+ptuw "$(JW "$SWA" "$WSG" "$SG/docs/superpowers/plans/x.md")" "$SG" >/dev/null
+check "같은 파일을 다른 형식 경로로 다시 써도 한 줄이다" "[ \"\$(grep -c . '$SW/spec-writes-$SWA')\" = 1 ]"
+ptuw "$(JW "" "$WSG" "$WSG\\docs\\superpowers\\plans\\x.md")" "$SG" >/dev/null
+check "session_id 없는 Write → 이름 없는 쓰기 목록을 만들지 않는다" "[ ! -e '$SW/spec-writes-' ]"
+check "세션 A 의 Stop → 차단"                 "stopw '$(JST "$SWA" "$WSG")' | grep -qF 'docs/superpowers/plans/x.md'"
+check "세션 B 의 Stop → 통과(다른 세션의 초안)" "[ -z \"\$(stopw '$(JST "$SWB" "$WSG")')\" ]"
+check "세션 A 의 두 번째 Stop(루프가드 없음)도 차단" "stopw '$(JST "$SWA" "$WSG")' | grep -q '\"block\"'"
+check "stop_hook_active 루프가드 → 통과"     "[ -z \"\$(stopw '$(JST "$SWA" "$WSG" ',"stop_hook_active":true')')\" ]"
+check "session_id 없음 → 신규 spec·plan 전부 차단" "stopw '$(JST "" "$WSG")' | grep -qF 'docs/superpowers/plans/x.md'"
+printf 'other\n' > "$SG/docs/superpowers/specs/other.md"
+check "session_id 없음 → 쓰기 목록에 없는 초안도 차단" "stopw '$(JST "" "$WSG")' | grep -qF 'docs/superpowers/specs/other.md'"
+check "세션 A → 쓰기 목록에 없는 다른 초안은 사유에 없다" "! stopw '$(JST "$SWA" "$WSG")' | grep -qF 'other.md'"
+rm "$SG/docs/superpowers/specs/other.md"
+printf 'draft\n<!-- spec-review: passed -->\n' > "$SG/docs/superpowers/plans/x.md"
+check "마커를 단 뒤 세션 A 의 Stop → 통과"   "[ -z \"\$(stopw '$(JST "$SWA" "$WSG")')\" ]"
+# 같은 턴에 커밋한 plan(HEAD 추가)도 쓴 세션만 차단한다.
+printf 'draft\n' > "$SG/docs/superpowers/plans/y.md"
+ptuw "$(JW "$SWA" "$WSG" "$WSG\\docs\\superpowers\\plans\\y.md")" "$SG" >/dev/null
+( cd "$SG" && git add -A && git commit -qm 'add plan' )
+check "세션 A 가 쓰고 커밋한 plan → 세션 A 차단" "stopw '$(JST "$SWA" "$WSG")' | grep -qF 'docs/superpowers/plans/y.md'"
+check "세션 A 가 쓰고 커밋한 plan → 세션 B 통과" "[ -z \"\$(stopw '$(JST "$SWB" "$WSG")')\" ]"
+check "커밋한 plan → session_id 없음은 차단"    "stopw '$(JST "" "$WSG")' | grep -qF 'docs/superpowers/plans/y.md'"
+# 7일 지난 쓰기 목록과 옛 세션 시작 표시는 PostToolUse 훅이 spec·plan 을 받을 때 지운다.
+: > "$SW/spec-writes-old7"; touch -d '2000-01-01' "$SW/spec-writes-old7"
+: > "$SW/session-start-old7"; touch -d '2000-01-01' "$SW/session-start-old7"
+ptuw "$(JW "$SWB" "$WSG" "$WSG\\docs\\superpowers\\plans\\y.md")" "$SG" >/dev/null
+check "7일 지난 spec-writes·session-start 를 지운다" "[ ! -e '$SW/spec-writes-old7' ] && [ ! -e '$SW/session-start-old7' ] && [ -e '$SW/spec-writes-$SWB' ]"
 
 echo "[bash 매처 — 셸로 고쳐도 걸린다]"
 # 셸로 고치면 Write·Edit 입력에 경로가 없어 금지 표현 통지가 빠지는 것을 이 묶음이 막는다.
@@ -348,7 +376,7 @@ check "hooks.json 명령 경로가 모두 실재한다" "[ -z \"\$missing\" ]"
 [ -n "$missing" ] && echo "    없는 파일:$missing"
 
 # 남는 훅 목록은 이 배열 하나다. 개수를 따로 적지 않고 배열과 배선의 연결 목록을 통째로 대조한다.
-KEEP_HOOKS=(scaffold.sh copy_rules_sessionstart.sh spec_gate_sessionstart.sh readonly_pretooluse.sh
+KEEP_HOOKS=(scaffold.sh copy_rules_sessionstart.sh readonly_pretooluse.sh
             spec_review_posttooluse.sh doc_word_posttooluse.sh reply_reminder_userpromptsubmit.sh
             delegation_userpromptsubmit.sh stop_gates.sh)
 WIRED_LIST="$(json_run 'import json,sys; d=json.load(open(sys.argv[1],encoding="utf-8"))["hooks"]; print("\n".join(h["command"].rsplit("/",1)[-1].rstrip("\"") for ev in d.values() for g in ev for h in g["hooks"]))' "$HJ" | tr -d '\r' | sort)"
@@ -403,18 +431,10 @@ check "셸 상대 경로는 훅 입력 cwd 기준으로 푼다"    "( cd / && pr
 check "읽기 전용 훅도 cwd 기준으로 푼다"            "( cd / && printf '%s' '$(JBC "$RO" Bash "echo x > sealed.md")' | bash '$RPRE' ) | grep -qF deny"
 check "Write 상대 경로도 cwd 기준으로 푼다"         "( cd / && printf '{\"cwd\":\"%s\",\"tool_name\":\"Write\",\"tool_input\":{\"file_path\":\"draft.md\"}}' '$BW' | bash '$DWPOST' ) | grep -qF additionalContext"
 
-echo "[적대 점검 — 세션 시작 표시와 Stop 게이트]"
-check "세션 시작 표시 훅이 startup·resume·clear 에 실행된다" "[ \"\$(ssm spec_gate_sessionstart.sh)\" = 'startup|resume|clear' ]"
+echo "[적대 점검 — Stop 게이트]"
 G5="$(mktemp -d)"; ( cd "$G5" && git init -q && git config user.email t@t && git config user.name t )
-mkdir -p "$G5/docs/superpowers/specs"; printf 'pre\n' > "$G5/docs/superpowers/specs/pre.md"
-printf '{"session_id":"s5","cwd":"%s","hook_event_name":"SessionStart","source":"startup"}' "$G5" | bash "$CSTA" || true
-check "세션 시작 표시에 그때의 미추적 spec 목록을 적는다" "grep -qxF 'docs/superpowers/specs/pre.md' \"\$TMPDIR/disciplined-coder/session-start-s5\""
-printf 'late\n' > "$G5/docs/superpowers/specs/late.md"; touch -d '2000-01-01' "$G5/docs/superpowers/specs/late.md"
-check "목록에 없는 새 spec 은 수정 시각이 오래되어도 막는다" "stop '{\"cwd\":\"$G5\",\"session_id\":\"s5\"}' | grep -qF 'late.md'"
-check "목록에 있는 세션 전 초안은 막지 않는다"     "! stop '{\"cwd\":\"$G5\",\"session_id\":\"s5\"}' | grep -qF 'pre.md'"
-mkdir -p "$TMPDIR/disciplined-coder"; : > "$TMPDIR/disciplined-coder/session-start-old7"; touch -d '2000-01-01' "$TMPDIR/disciplined-coder/session-start-old7"
-printf '%s' "$(JSU st7 startup)" | bash "$CSTA" || true
-check "7일 지난 세션 시작 표시를 지운다"            "[ ! -e \"\$TMPDIR/disciplined-coder/session-start-old7\" ] && [ -e \"\$TMPDIR/disciplined-coder/session-start-st7\" ]"
+mkdir -p "$G5/docs/superpowers/specs"; printf 'late\n' > "$G5/docs/superpowers/specs/late.md"; touch -d '2000-01-01' "$G5/docs/superpowers/specs/late.md"
+check "새 spec 은 수정 시각이 오래되어도 막는다" "stop '{\"cwd\":\"$G5\"}' | grep -qF 'late.md'"
 GW="$(mktemp -d)"; REALGIT="$(command -v git)"
 printf '#!/usr/bin/env bash\nprintf "%%s\\n" "$*" >> "%s/log"\nexec "%s" "$@"\n' "$GW" "$REALGIT" > "$GW/git"; chmod +x "$GW/git"
 ( PATH="$GW:$PATH"; export PATH; stop "{\"cwd\":\"$G5\"}" ) >/dev/null || true
@@ -460,7 +480,9 @@ banned_parse "$HERE/korean-banned-words.md" "$T/rbw.pairs" "$T/rbw.toks" "$T/rbw
 htext() { json_run 'import json,sys; d=json.load(sys.stdin); h=d.get("hookSpecificOutput") or {}; sys.stdout.write("\n".join(str(x) for x in (d.get("reason"), d.get("systemMessage"), h.get("additionalContext"), h.get("permissionDecisionReason")) if x))' 2>/dev/null; }
 HB="$T/hookmsg"; mkdir -p "$HB"
 ptu "$(J "$SP/nomark.md")" | htext > "$HB/spec_review.txt" || true
-stop "{\"cwd\":\"$G4\",\"session_id\":\"s9\"}" | htext > "$HB/stop_gates.txt" || true
+G4="$(mktemp -d)"; ( cd "$G4" && git init -q && git config user.email t@t && git config user.name t )
+mkdir -p "$G4/docs/superpowers/specs"; printf 'old draft\n' > "$G4/docs/superpowers/specs/old.md"
+stop "{\"cwd\":\"$G4\"}" | htext > "$HB/stop_gates.txt" || true
 printf '%s' "$DWW_OUT" | htext > "$HB/doc_word.txt" || true
 rpre "$(J "$RO/sealed.md")" | htext > "$HB/readonly.txt" || true
 printf '' | bash "$HERE/hooks/reply_reminder_userpromptsubmit.sh" | htext > "$HB/reply_reminder.txt" || true
