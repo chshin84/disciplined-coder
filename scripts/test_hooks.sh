@@ -545,6 +545,12 @@ RR="$HERE/hooks/reply_reminder_userpromptsubmit.sh"
 rr() { printf '{"session_id":"s","hook_event_name":"UserPromptSubmit","prompt":"%s"}' "$1" | bash "$RR"; }
 check "리마인더가 올바른 UserPromptSubmit JSON 이다" "out=\"\$(rr '이 함수를 고쳐봐')\" && json_valid_stdin <<<\"\$out\" && grep -qF '\"hookEventName\":\"UserPromptSubmit\"' <<<\"\$out\""
 check "메시지와 무관하게 같은 글을 낸다"            "[ \"\$(rr '이 함수를 고쳐봐')\" = \"\$(rr '커밋 됐어')\" ]"
+for p in '<task-notification>\n<task-id>a</task-id>' '<agent-message from=\"a\">\n보고' '<cross-session-message from=\"uds:a\">\n답' \
+  'Another Claude session sent a message:\n<agent-message from=\"a\">\n보고' '[SYSTEM NOTIFICATION - NOT USER INPUT]\n알림'; do
+  RR_AUTO="$(printf '{"prompt_id":"p","hook_event_name":"UserPromptSubmit","prompt":"%s"}' "$p" | bash "$RR")" && RR_RC=0 || RR_RC=$?
+  check "자동 메시지에는 붙이지 않고 0 으로 끝난다: ${p:0:24}" "[ -z \"\$RR_AUTO\" ] && [ \"\$RR_RC\" = 0 ]"
+done
+check "문장 중간에 알림 태그를 인용한 사용자 메시지에는 붙인다" "[ -n \"\$(rr '이 <task-notification> 은 뭐야')\" ]"
 check "빈 표준 입력에도 붙이고 0 으로 끝난다" "out=\"\$(printf '' | bash \"\$RR\")\" && json_valid_stdin <<<\"\$out\""
 check "UserPromptSubmit 이 리마인더를 연결한다" "json_run 'import json,sys; d=json.load(open(sys.argv[1],encoding=\"utf-8\")).get(\"hooks\",{}).get(\"UserPromptSubmit\",[]); sys.exit(0 if any(\"reply_reminder_userpromptsubmit.sh\" in h[\"command\"] for g in d for h in g[\"hooks\"]) else 1)' \"\$HERE/hooks/hooks.json\""
 

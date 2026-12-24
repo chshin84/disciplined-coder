@@ -1,5 +1,7 @@
 # nested-orchestration 큰 개발 분할 — 설계
 
+> **폐기된 설계다.** 2026-12-23 사용자 지시로 `nested-orchestration` 스킬을 지웠다. 대체한 설계는 없다. 지금 동작의 근거로 읽지 마라.
+
 이 설계는 2026-10-09에 썼다. 기능 여럿이 섞인 개발에서 현재 세션은 PM 역할만 맡고, 워크스트림마다 서브 세션이 하부 명세부터 구현까지 맡도록 `nested-orchestration`을 고친다. 사용자는 gm-dashboard 세션(`D:\test\gm_dashboard`, 2026-10-07)에 「큰 개발의 명세 분할 지시문」을 붙여 넣었고, 이 설계는 그 지시문에서 출발한다. 지시문의 초안과 선행연구는 `docs/대화전문-2026-10-06_07.md` 156행 이후에 있다.
 
 2026-10-07에 렌즈(adversarial, consistency, grounding, fit)로 지시문을 검토했고 그 기록은 `docs/superpowers/reviews/2026-10-07-large-dev-directive-check.md`다. 사용자는 2026-10-07~09에 이 세션 대화에서 그 지적을 하나씩 처분했고, 아래 「결정」이 그 처분이다. 2026-10-09에 이 spec을 두 차례 렌즈로 리뷰했고(`docs/superpowers/reviews/2026-10-09-nested-orchestration-large-dev-review.md`, `…-review-2.md`), 리뷰로 바뀐 판단은 각 결정 안에 적었다.

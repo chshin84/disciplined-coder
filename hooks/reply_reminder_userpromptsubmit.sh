@@ -13,11 +13,20 @@
 # 그 비교는 원칙·목록과 함께 실은 조건이라 리마인더만의 효과도 따로 측정하지 않았다.
 # 지시를 셋보다 늘리면 리마인더끼리 경쟁해 효과가 줄었다는 선행 사례가 있어 세 줄로 둔다.
 #
-# 입력은 읽지 않는다. 메시지 내용과 무관하게 같은 글을 낸다.
+# 백그라운드 작업 알림과 다른 에이전트·세션의 메시지에는 붙이지 않는다(2026-12-23 사용자 지시). Claude Code 가 이런
+# 자동 메시지도 같은 이벤트로 보내기 때문이다. prompt 값의 첫머리가 아래 태그나 머리말일 때만 자동 메시지로 보므로,
+# 사용자가 문장 중간에 태그를 인용한 메시지에는 붙는다. 그 밖에는 메시지 내용과 무관하게 같은 글을 낸다.
+# `<task-notification>` 첫머리는 2026-12-23 실제 훅 입력에서 확인했고, 나머지는 대화 기록의 형태를 보고 넣었다.
 set -euo pipefail
-cat >/dev/null || true
+INPUT="$(cat 2>/dev/null)" || true
 
 DIR="${BASH_SOURCE[0]%/*}"; [ "$DIR" != "${BASH_SOURCE[0]}" ] || DIR=.
+. "$DIR/_hook_input.sh"    # 훅 입력 읽기 공유
+json_str prompt PROMPT
+case "$PROMPT" in
+  '<task-notification>'*|'<agent-message '*|'<cross-session-message '*|'[SYSTEM NOTIFICATION - NOT USER INPUT]'*) exit 0 ;;
+  'Another Claude session sent a message'*'<agent-message '*|'Another Claude session sent a message'*'<cross-session-message '*) exit 0 ;;
+esac
 . "$DIR/_json_escape.sh"   # JSON 문자열 이스케이프 공유
 
 msg="- 지시면 실행하고 결과만 알리고, 질문이면 물은 내용에만 답하라.
