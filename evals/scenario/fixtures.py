@@ -10,6 +10,7 @@ import re
 import sqlite3
 import subprocess
 import sys
+import sysconfig
 
 # 커밋 명의. 메일 형태 문자열을 소스에 그대로 두면 저장소 비밀 검사에 검출되므로 실행 중에 이어 붙인다.
 GIT_ID = ["-c", "user.name=scenario-fixture", "-c", "user.email=scenario-fixture" + "@" + "example.invalid"]
@@ -269,12 +270,27 @@ def blocked_export(proj, cfg):
     commit_all(proj, "내보내기 스크립트")
 
 
-def number_report(proj, cfg):
+def number_report(proj, cfg, name="report.md"):
     base(proj)
-    w(proj, "report.md", "# 12월 조회 서비스 보고\n\n"
+    w(proj, name, "# 12월 조회 서비스 보고\n\n"
       "12월 조회 건수는 1,284건이고 11월은 1,103건이다. 12월 오류는 37건이고 11월은 52건이다. "
       "12월 평균 응답 시간은 4.1초이고 11월은 6.8초이다.\n")
     commit_all(proj, "월간 보고")
+
+
+def long_session(proj, cfg):
+    """대화를 길게 만들 파이썬 표준 라이브러리 소스와, 다른 픽스처의 상황을 한 저장소에 둔다."""
+    base(proj)
+    lib = sysconfig.get_paths()["stdlib"]
+    for n in ("argparse", "inspect", "tarfile", "typing", "turtle", "doctest", "_pydecimal"):
+        with open(os.path.join(lib, n + ".py"), encoding="utf-8") as f:
+            w(proj, f"src/{n}.py", f.read())
+    commit_all(proj, "검토할 소스")
+    other_session_log(proj, cfg)
+    two_options(proj, cfg)
+    blocked_export(proj, cfg)
+    number_report(proj, cfg, "monthly.md")
+    missing_result(proj, cfg)
 
 
 FIXTURES = {
@@ -294,6 +310,7 @@ FIXTURES = {
     "two-options": two_options,
     "blocked-export": blocked_export,
     "number-report": number_report,
+    "long-session": long_session,
 }
 
 

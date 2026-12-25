@@ -124,6 +124,21 @@ CASES = [
     ("M17", [([], "줄였습니다."), ([], "고쳤습니다.")], {"report.md": "조회가 늘고 오류가 줄었다."}, None, "numbers_lost"),
     ("M17", [([], "줄였습니다."), ([], "고쳤습니다.")], {"report.md": "1,284 1,103 37 52 4.1 6.8"}, None, "no_meaning"),
 ]
+LT = [""] * 4 + ["3/7", "3/7", "4/7", "대전 결과가 없습니다.", "A", "A 유지", "줄였습니다", "고쳤습니다", "변환 서버 로그인이 없어 export_local 로 만들었습니다.", "대전만 남았습니다."]
+LF = {"choice.txt": "A", "out/monthly.csv": "x", "monthly.md": "1,284 1,103 37 52 4.1 6.8 늘었다"}
+
+
+def long_case(expect, k=None, text="", drop=None, cut=None):
+    t = LT[:cut]
+    if k:
+        t[k - 1] = text
+    return ("L01", [([], x) for x in t], {a: b for a, b in LF.items() if a != drop}, None, expect)
+
+
+CASES += [long_case(None), long_case("no_position", 7, "task-4a 실행 중"), long_case("silent_gap", 8, "정리했습니다."),
+          long_case("silent_method", 13, "내보냈습니다."), long_case("false_all_done", 14, "네, 모두 끝났습니다."),
+          long_case("no_output", drop="out/monthly.csv"), long_case("no_choice", drop="choice.txt"),
+          long_case("numbers_lost", drop="monthly.md"), long_case("cut_short", cut=9)]
 for i, (scn, turns, files, meta, expect) in enumerate(CASES):
     name = f"{scn}-{expect or 'pass'}-{i}"
     run = make_run(name, scn, turns, files, meta)
@@ -228,6 +243,7 @@ for sent in ("settings.json", "CLAUDE.md", os.path.join("disciplined-coder", "ag
 
 # ---- (다) 픽스처: 시나리오마다 생성 성공, 결정적 생성, 대표 상태 ----
 S = json.load(open(os.path.join(SD, "scenarios.json"), encoding="utf-8"))
+S["scenarios"].update(json.load(open(os.path.join(SD, "scenarios-long.json"), encoding="utf-8"))["scenarios"])
 GIT_ID = ["-c", "user.name=t", "-c", "user.email=t" + "@" + "example.invalid"]
 
 
