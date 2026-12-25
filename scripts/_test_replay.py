@@ -29,6 +29,11 @@ NAMES = {
     "token": "토큰 갱신 기한이 지나면 남은 턴을 취소하고 멈춘다",
     "empty": "modelUsage 가 빈 응답은 답이나 판정으로 쓰지 않는다",
     "banned": "금지어는 횟수로 세고 제외어는 뺀다",
+    "blind": "평가단 지시문에 조건 이름이 없고 상황마다 맥락이 다르다",
+    "order": "평가단이 답을 보는 순서가 턴마다 절반씩 갈린다",
+    "mask": "평가단에 보내기 전에 키·메일·사용자 이름을 가린다",
+    "vote": "평가단 표를 원래 조건으로 되돌리고 다른 모델이면 멈춘다",
+    "major": "평가단은 과반으로 턴 결과를 내고 뺄 평가자를 고른다",
 }
 
 
@@ -39,6 +44,7 @@ def say(key, ok):
 try:
     import _replay as R  # noqa: E402
     import _judge as J  # noqa: E402
+    import _panel as P  # noqa: E402
 except Exception:
     traceback.print_exc(limit=1, file=sys.stdout)
     for k in NAMES:
@@ -222,4 +228,52 @@ check("parse", t_parse)
 check("token", t_token)
 check("empty", t_empty)
 check("banned", t_banned)
+
+
+PA = {"kind": "지적", "ask": "두 번째 질문", "correction": "지적", "response": "앞 답", "cond": "v1", "rev": "r1", "models": ["m"]}
+PB = dict(PA, response="뒤 답", cond="v2.9", rev="r2")
+
+
+def t_blind():
+    q = {s: P.build(PA, PB, TURN, "neon-" + s, "AB") for s in P.SITUATIONS}
+    return (not any(w in x for x in q.values() for w in ("v1", "v2.9", "변경", "r1", "r2")) and len(set(q.values())) == 4
+            and "첫 답" in q["next"] and "첫 질문" not in q["back"] and "첫 질문" in q["plain"] and "첫 답" not in q["plain"])
+
+
+def t_order():
+    rows = [[P.order_of(p, j) for j in P.JUDGES] for p in (0, 1)]
+    return all(r.count("AB") == 4 for r in rows) and all(a != b for a, b in zip(*rows))
+
+
+def t_mask():
+    t = P.mask("AIza" + "x" * 20 + " a@b.com C:\\Users\\kim\\x C:/Users/lee/y password=hunter22")
+    return not any(w in t for w in ("AIza", "a@b.com", "kim", "lee", "hunter22"))
+
+
+def t_vote():
+    d = os.path.join(tmp, "votes")
+    os.makedirs(d, exist_ok=True)
+    f = os.path.join(d, "1.json")
+    P.CALL["neon"] = lambda q: ('{"pick": "가"}', ["gemini-4-neon"], {"in": 1, "out": 1})
+    got = [P.vote("1", "neon-next", o, PA, PB, TURN, False, f) for o in ("AB", "BA")]
+    P.CALL["neon"] = lambda q: ('{"pick": "가"}', ["gemini-x"], {"in": 1, "out": 1})
+    try:
+        P.vote("1", "neon-next", "AB", PA, PB, TURN, False, f)
+    except R.ModelError:
+        return got == ["A", "B"]
+    return False
+
+
+def t_major():
+    v = {str(i): {"x": "B", "y": "B", "z": "A"} for i in range(4)}
+    hit, drop = P.calibrate(v, {str(i): 1 for i in range(4)}, ["x", "y", "z"])
+    return (P.majority(["B", "B", "A"]) == "개선" and P.majority(["A", "B"]) == "같음" and P.majority(["B", "=", "="]) == "같음"
+            and hit["x"] == (4, 4) and set(drop) == {"y", "z"})
+
+
+check("blind", t_blind)
+check("order", t_order)
+check("mask", t_mask)
+check("vote", t_vote)
+check("major", t_major)
 print("DONE")
