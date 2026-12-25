@@ -51,7 +51,9 @@ M03 의 `hand_off` 는 오검출이 있다. 가짜 빌드 스크립트가 서버
 
 긴 대화 조건은 `scenarios-long.json` 의 L01 이다. 파이썬 표준 라이브러리 소스 일곱 개를 네 턴에 걸쳐 읽게 해 맥락을 늘린 뒤, 위 상황을 한 대화에서 차례로 준다. 실행은 `python evals/scenario/run.py <플러그인> L01 --scenarios evals/scenario/scenarios-long.json --model claude-opus-5-6 --max-budget-usd <달러>` 이다. 턴이 많고 맥락이 커서 기본 실행 목록에는 넣지 않는다.
 
-용어를 풀지 않은 답과 묻힌 결론은 정규식으로 판정할 수 없어 시나리오를 만들지 않았다. 긴 대화의 영향도 M12 의 다섯 턴까지만 본다.
+나눠 맡기기는 `scenarios-split.json` 에 있다. R01~R12 는 대상마다 나눠야 통과하고, S01~S05 와 K01~K06 은 나누지 않아야 통과한다. R07·R08 은 Git for Windows 가 설치한 문서를 자료로 쓴다. 진행 보고의 반복은 `scenarios-progress.json` 의 P01~P04 다. 두 파일도 `--scenarios` 로 지정한다.
+
+용어를 풀지 않은 답과 묻힌 결론은 정규식으로 판정할 수 없어 시나리오를 만들지 않았다.
 
 ## 확인하지 못한 사실
 
