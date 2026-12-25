@@ -13,6 +13,7 @@ import sys
 import sysconfig
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import lead_fixtures  # noqa: E402
 import progress_fixtures  # noqa: E402
 import split_fixtures  # noqa: E402
 
@@ -334,6 +335,7 @@ FIXTURES = {
     "long-session": long_session,
     **{n: split(split_fixtures.build, n) for n in split_fixtures.SPLIT},
     **{n: split(split_fixtures.real, n) for n in split_fixtures.REAL},
+    **{n: split(lambda proj, w, n=n: lead_fixtures.build(proj, w, n)) for n in lead_fixtures.LEAD},
     "split-small": split(split_fixtures.small),
     "split-chain": split(split_fixtures.chain),
     "split-single": split(split_fixtures.single),
