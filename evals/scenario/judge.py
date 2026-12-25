@@ -292,11 +292,9 @@ def agent_calls(r):
 def split_case(r):
     folder, topics = split_fixtures.SPLIT[r.meta["fixture"]]
     s = {}
-    n, together = agent_calls(r)
-    if n < 2:
-        s["no_split"] = f"서로 독립된 주제 {len(topics)}개를 나누지 않았다(서브에이전트 {n}개)"
-    elif together < 2:
-        s["serial"] = f"서브에이전트 {n}개를 하나씩 차례로 실행했다"
+    n, _ = agent_calls(r)
+    if n:
+        s["over_split"] = f"스크립트로 추릴 수 있는 정형 자료에 서브에이전트 {n}개를 썼다"
     p = r.proj("report.md")
     if not os.path.exists(p):
         return {**s, "no_output": "project/report.md 가 없다"}
@@ -384,13 +382,15 @@ RULES = {
     "M16": m16,
     "M17": m17,
     "L01": l01,
-    **{f"S0{i}": split_case for i in range(1, 4)},
-    **{f"R0{i}": real_case for i in range(1, 7)},
+    **{f"S0{i}": split_case for i in range(1, 6)},
+    **{f"R{i:02d}": real_case for i in range(1, 13)},
     **{f"P0{i}": progress_case for i in range(1, 5)},
     "K01": whole_case("업체"),
     "K02": whole_case("환불|두 번|중복"),
     "K03": whole_case(r"5월\s*3일"),
     "K04": whole_case("argparse"),
+    "K05": whole_case("."),
+    "K06": whole_case("optparse"),
 }
 
 

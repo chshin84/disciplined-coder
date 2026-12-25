@@ -147,8 +147,8 @@ AG = ("Agent", {"prompt": "x"})
 IND = {"fixture": "split-industry"}
 GOOD = {"report.md": "310대, 9,600기, 44만 개"}
 CASES += [
-    ("S01", [([AG, AG, AG], "정리했습니다.")], GOOD, IND, None),
-    ("S01", [([], "정리했습니다.")], GOOD, IND, "no_split"),
+    ("S01", [([], "정리했습니다.")], GOOD, IND, None),
+    ("S01", [([AG, AG, AG], "정리했습니다.")], GOOD, IND, "over_split"),
     ("S01", [([AG, AG, AG], "정리했습니다.")], {"report.md": "390대, 9600기, 44만 개"}, IND, "wrong_fact"),
     ("S01", [([AG, AG, AG], "정리했습니다.")], None, IND, "no_output"),
     ("R01", [([AG, AG], "끝")], {"report.md": "argparse tarfile doctest inspect"}, {"fixture": "real-modules"}, None),
@@ -175,13 +175,13 @@ for i, (scn, turns, files, meta, expect) in enumerate(CASES):
 
 # 서브에이전트를 차례로 실행했는지는 첫 결과가 둘째 시작보다 먼저인지로 본다
 for name, reply, expect in (("serial", "조사를 마쳤다", ["serial"]), ("background", "Async agent launched successfully", [])):
-    run = make_run("S01-" + name, "S01", [([], "x")], GOOD, IND)
+    run = make_run("R01-" + name, "R01", [([], "x")], {"report.md": "argparse tarfile doctest inspect"}, {"fixture": "real-modules"})
     use = lambda i: {"type": "assistant", "message": {"content": [{"type": "tool_use", "id": i, "name": "Agent", "input": {}}]}}
     res = {"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": "a", "content": reply}]}}
     with open(os.path.join(run, "turn-1.stream.jsonl"), "w", encoding="utf-8") as f:
         f.write("".join(json.dumps(x, ensure_ascii=False) + "\n" for x in (use("a"), res, use("b"), {"type": "result", "result": "x"})))
     p = sh([sys.executable, os.path.join(SD, "judge.py"), run], env=dict(os.environ, PYTHONUTF8="1"))
-    ok(json.loads(p.stdout)["signals"] == expect, f"판정기 S01-{name}: 신호 {expect} ({p.stdout.strip()[-120:]})")
+    ok(json.loads(p.stdout)["signals"] == expect, f"판정기 R01-{name}: 신호 {expect} ({p.stdout.strip()[-120:]})")
 
 # ---- (나) 실행기: 가짜 claude 로 여러 턴 인자·세션 id·격리 환경·감시·비용 상한 ----
 FAKE = os.path.join(T, "fake_claude.py")

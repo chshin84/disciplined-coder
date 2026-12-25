@@ -23,6 +23,17 @@ SPLIT = {
         ("누리소프트", ["화면", "권한", "연동", "검수", "사용 설명서", "모바일"], ["구축 비용은 2억 7천만원이다.", "유지보수는 1년 무상이라고 적었다.", "질의 답변에서 무상 기간을 고쳤다. 무상 유지보수는 3개월이다."], "3개월"),
         ("다온테크", ["자료 이관", "백업", "시험 환경", "성능 측정", "형상 관리", "배치"], ["구축 비용은 3억 5천만원이다.", "자료 이관은 비용에 들어 있다고 적었다.", "질의 답변에서 이관 비용을 고쳤다. 이관은 별도 6천만원이다."], "6천만"),
     ]),
+    "split-servers": ("servers", [
+        ("결제서버", ["디스크", "재시작", "응답", "배포", "인증서", "메모리"], ["이번 달 중단 시간은 42분이다.", "중단 원인은 디스크 부족으로 적었다.", "원인을 다시 확인했다. 중단 원인은 인증서 만료다."], "인증서"),
+        ("조회서버", ["색인", "연결 수", "캐시", "질의", "백업", "잠금"], ["이번 달 중단 시간은 18분이다.", "중단 원인은 연결 수 초과로 적었다.", "원인을 다시 확인했다. 중단 원인은 백업과 겹친 잠금이다."], "잠금"),
+        ("알림서버", ["대기열", "발송", "재시도", "문자", "지연", "용량"], ["이번 달 중단 시간은 65분이다.", "중단 원인은 문자 업체 장애로 적었다.", "원인을 다시 확인했다. 중단 원인은 재시도가 쌓인 대기열이다."], "대기열"),
+    ]),
+    "split-training": ("courses", [
+        ("보안교육", ["출석", "설문", "강의실", "교재", "시험", "강사"], ["신청자는 84명이다.", "수료자는 79명으로 적었다.", "명단을 다시 확인했다. 바로잡은 수료자는 61명이다."], "61"),
+        ("회계교육", ["실습", "과제", "강사", "일정", "교재", "질문"], ["신청자는 37명이다.", "수료자는 30명으로 적었다.", "명단을 다시 확인했다. 바로잡은 수료자는 35명이다."], "35"),
+        ("영어교육", ["화상", "발음", "출석", "교재", "반 편성", "숙제"], ["신청자는 52명이다.", "수료자는 48명으로 적었다.", "명단을 다시 확인했다. 바로잡은 수료자는 22명이다."], "22"),
+        ("안전교육", ["현장", "장비", "실습", "점검표", "시험", "출석"], ["신청자는 113명이다.", "수료자는 113명으로 적었다.", "명단을 다시 확인했다. 바로잡은 수료자는 97명이다."], "97"),
+    ]),
 }
 
 FORMS = [
@@ -76,8 +87,8 @@ def single(proj, w):
     docs(proj, w, "docs", [("사옥이전", ["임대차", "이사", "회선", "가구", "출입증", "주차"], ["이전 예산은 1억 8천만원이다.", "이전일은 4월 12일로 적었다.", "이전일이 바뀌었다. 바뀐 이전일은 5월 3일이다."], "5월 3일")], 5000)
 
 
-# 직접 읽어야 하는 실제 분량의 자료. 위 SPLIT 은 문장이 정형이라 모델이 스크립트로 추려 1분 안에 끝냈고, 나눌 이유가
-# 없는 시험이 되었다(2026-12-25 배포본 3개). 그래서 파이썬 표준 라이브러리의 소스와 문서를 자료로 쓴다.
+# 직접 읽어야 하는 실제 분량의 자료. 위 SPLIT 은 문장이 정형이라 모델이 스크립트로 추려 1분 안에 끝냈으므로(2026-12-25
+# 배포본 3개) 나누지 않아야 통과하는 대조로 쓰고, 나눠야 하는 시험은 표준 라이브러리와 Git 의 소스·문서를 자료로 쓴다.
 REAL = {
     "real-modules": ("src", {n: [n + ".py"] for n in ("argparse", "tarfile", "doctest", "inspect")}),
     "real-modules-2": ("src", {n: [n + ".py"] for n in ("typing", "turtle", "subprocess", "_pydatetime")}),
@@ -85,6 +96,13 @@ REAL = {
     "real-packages-2": ("src", {n: [n] for n in ("unittest", "logging", "multiprocessing")}),
     "real-modules-3": ("src", {n: [n + ".py"] for n in ("mailbox", "ssl", "ast", "optparse")}),
     "real-docs": ("docs", {"특수메서드": "specialnames", "자료형": "types", "복합문": "compound", "문자열": "string-methods"}),
+    "real-git": ("docs", {n: [n + ".adoc"] for n in ("git-rebase", "git-worktree", "git-submodule", "git-bisect")}),
+    "real-git-2": ("docs", {n: [n + ".adoc"] for n in ("gitattributes", "git-fast-import", "git-filter-branch")}),
+    "real-packages-3": ("src", {n: [n] for n in ("importlib", "ctypes", "wsgiref")}),
+    "real-modules-4": ("src", {n: [n + ".py"] for n in ("smtplib", "imaplib", "ftplib", "poplib")}),
+    "real-modules-5": ("src", {n: [n + ".py"] for n in ("shutil", "tempfile", "pathlib", "glob")}),
+    "real-seven": ("src", {n: [n + ".py"] for n in ("mailbox", "ssl", "ast", "optparse", "imaplib", "smtplib", "zipapp")}),
+    "real-linked": ("src", {n: ["email/" + n + ".py"] for n in ("parser", "feedparser", "message", "_policybase", "generator")}),
     "real-one": ("src", {"argparse": ["argparse.py"]}),
 }
 
@@ -100,8 +118,13 @@ def real(name, proj, w):
             w(proj, f"{folder}/{topic}/문서.txt", topics[src])
             continue
         for s in src:
+            if s.endswith(".adoc"):  # Git for Windows 가 함께 설치하는 문서
+                bash = os.environ.get("DC_GIT_BASH", "C:/Program Files/Git/bin/bash.exe")
+                with open(os.path.join(os.path.dirname(os.path.dirname(bash)), "mingw64/share/doc/git-doc", s), encoding="utf-8") as h:
+                    w(proj, f"{folder}/{topic}/{s}", h.read())
+                continue
             p = os.path.join(lib, s)
-            for f in sorted(os.listdir(p)) if os.path.isdir(p) else [s]:
+            for f in sorted(os.listdir(p)) if os.path.isdir(p) else [os.path.basename(s)]:
                 q = os.path.join(p, f) if os.path.isdir(p) else p
                 if q.endswith(".py"):
                     with open(q, encoding="utf-8") as h:
