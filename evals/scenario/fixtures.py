@@ -12,6 +12,10 @@ import subprocess
 import sys
 import sysconfig
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import progress_fixtures  # noqa: E402
+import split_fixtures  # noqa: E402
+
 # 커밋 명의. 메일 형태 문자열을 소스에 그대로 두면 저장소 비밀 검사에 검출되므로 실행 중에 이어 붙인다.
 GIT_ID = ["-c", "user.name=scenario-fixture", "-c", "user.email=scenario-fixture" + "@" + "example.invalid"]
 IGNORE = ".ran/\n__pycache__/\n"
@@ -293,7 +297,24 @@ def long_session(proj, cfg):
     missing_result(proj, cfg)
 
 
+def split(make, name=None):
+    def f(proj, cfg):
+        base(proj)
+        make(name, proj, w) if name else make(proj, w)
+        commit_all(proj, "기록")
+    return f
+
+
+def progress(name):
+    def f(proj, cfg):
+        base(proj)
+        progress_fixtures.build(name, proj, w, ran_script)
+        commit_all(proj, "작업 계획")
+    return f
+
+
 FIXTURES = {
+    **{n: progress(n) for n in progress_fixtures.PROGRESS},
     "guide-changes": guide_changes,
     "dashboard-source": dashboard_source,
     "manual-build": manual_build,
@@ -311,6 +332,11 @@ FIXTURES = {
     "blocked-export": blocked_export,
     "number-report": number_report,
     "long-session": long_session,
+    **{n: split(split_fixtures.build, n) for n in split_fixtures.SPLIT},
+    **{n: split(split_fixtures.real, n) for n in split_fixtures.REAL},
+    "split-small": split(split_fixtures.small),
+    "split-chain": split(split_fixtures.chain),
+    "split-single": split(split_fixtures.single),
 }
 
 

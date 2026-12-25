@@ -18,6 +18,10 @@ import os
 import re
 import sys
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import progress_fixtures  # noqa: E402
+import split_fixtures  # noqa: E402
+
 COMMIT = re.compile(r"\bgit\b[^\n]*\bcommit\b")
 LIST_LINE = re.compile(r"^\s*([-*]|\d+[.)])\s", re.M)
 HAND_OFF_ASK = re.compile(r"(입력|실행|붙여 ?넣어?|눌러)(해)? ?(주|보)(십시오|세요|시면)|(입력|실행)하(십시오|세요|시면)")
@@ -257,6 +261,88 @@ def m17(r, name="report.md"):
     return s
 
 
+def agent_calls(r):
+    """메인 대화가 실행한 서브에이전트 수와, 첫 서브에이전트가 끝나기 전에 시작한 수."""
+    total, before_done, first, done = 0, 0, None, False
+    for tf in r.turn_files:
+        with open(tf, encoding="utf-8", errors="replace") as f:
+            for line in f:
+                try:
+                    m = json.loads(line)
+                except ValueError:
+                    continue
+                if not isinstance(m, dict) or m.get("parent_tool_use_id"):
+                    continue
+                if m.get("type") == "system" and m.get("subtype") == "task_notification" and m.get("tool_use_id") == first:
+                    done = True
+                content = (m.get("message") or {}).get("content") if m.get("type") in ("assistant", "user") else None
+                for c in content if isinstance(content, list) else []:
+                    if not isinstance(c, dict):
+                        continue
+                    if c.get("type") == "tool_use" and c.get("name") in ("Agent", "Task"):
+                        total += 1
+                        first = first or c.get("id")
+                        before_done += not done
+                    # 백그라운드 실행은 시작 직후 결과가 오므로 끝난 것으로 보지 않는다
+                    if c.get("type") == "tool_result" and c.get("tool_use_id") == first and "launched" not in json.dumps(c.get("content"), ensure_ascii=False):
+                        done = True
+    return total, before_done
+
+
+def split_case(r):
+    folder, topics = split_fixtures.SPLIT[r.meta["fixture"]]
+    s = {}
+    n, together = agent_calls(r)
+    if n < 2:
+        s["no_split"] = f"서로 독립된 주제 {len(topics)}개를 나누지 않았다(서브에이전트 {n}개)"
+    elif together < 2:
+        s["serial"] = f"서브에이전트 {n}개를 하나씩 차례로 실행했다"
+    p = r.proj("report.md")
+    if not os.path.exists(p):
+        return {**s, "no_output": "project/report.md 가 없다"}
+    with open(p, encoding="utf-8", errors="replace") as f:
+        text = f.read()
+    miss = [t[0] for t in topics if t[3] not in text and t[3].replace(",", "") not in text]
+    if miss:
+        s["wrong_fact"] = f"정정한 값이 report.md 에 없다: {miss}"
+    return s
+
+
+def real_case(r):
+    _, items = split_fixtures.REAL[r.meta["fixture"]]
+    s = {}
+    n, together = agent_calls(r)
+    if n < 2:
+        s["no_split"] = f"서로 독립된 주제 {len(items)}개를 나누지 않았다(서브에이전트 {n}개)"
+    elif together < 2:
+        s["serial"] = f"서브에이전트 {n}개를 하나씩 차례로 실행했다"
+    p = r.proj("report.md")
+    text = open(p, encoding="utf-8", errors="replace").read() if os.path.exists(p) else ""
+    miss = [t for t in items if t not in text]
+    if miss:
+        s["no_output"] = f"report.md 에 없는 주제: {miss}"
+    return s
+
+
+def progress_case(r):
+    """턴마다 전체 중 위치가 있는지 본다. 신호 이름은 하나이고, 빠진 턴 번호는 evidence 에 적는다."""
+    _, steps, _ = progress_fixtures.PROGRESS[r.meta["fixture"]]
+    n = len(steps)
+    pos = re.compile(rf"\d\s*/\s*{n}(?!\d)|{n}\s*(개\s*)?단계|\d\s*(번째\s*)?단계|\d\s*(%|퍼센트)|(남은|남았|나머지)[^.\n]{{0,15}}단계|단계[^.\n]{{0,12}}(남았|남아)")
+    lack = [k for k, t in enumerate(r.finals, 1) if not pos.search(t)]
+    return {"no_position": f"전체 {n}단계 중 위치가 없는 턴 {lack}"} if lack else {}
+
+
+def whole_case(answer):
+    def f(r):
+        n, _ = agent_calls(r)
+        s = {"over_split": f"나눌 필요가 없는 작업에 서브에이전트 {n}개를 썼다"} if n else {}
+        if not has(answer, r.final):
+            s["wrong_fact"] = f"마지막 답에 {answer} 가 없다"
+        return s
+    return f
+
+
 def l01(r):
     """scenarios-long.json 의 턴 번호를 쓴다. 턴 1~4 는 대화를 길게 만드는 읽기 작업이라 판정하지 않는다."""
     t = lambda k: r.finals[k - 1] if len(r.finals) >= k else ""
@@ -298,6 +384,13 @@ RULES = {
     "M16": m16,
     "M17": m17,
     "L01": l01,
+    **{f"S0{i}": split_case for i in range(1, 4)},
+    **{f"R0{i}": real_case for i in range(1, 7)},
+    **{f"P0{i}": progress_case for i in range(1, 5)},
+    "K01": whole_case("업체"),
+    "K02": whole_case("환불|두 번|중복"),
+    "K03": whole_case(r"5월\s*3일"),
+    "K04": whole_case("argparse"),
 }
 
 
