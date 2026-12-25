@@ -265,7 +265,8 @@ def go(a, scen, cmd0, real, before, oauth, bash, plugin, run, meta):
             cmd += ["--session-id", sid] if k == 1 else ["--resume", sid]
             cmd += ["--model", a.model, "--output-format", "stream-json", "--verbose",
                     "--permission-mode", scen["permission_mode"], "--max-budget-usd", fmt_usd(left),
-                    "--plugin-dir", plugin]
+                    # claude.ai 로그인에 붙은 메일·드라이브·캘린더 연결을 끊는다(2026-12-26 시험이 실제 메일함을 검색했다)
+                    "--strict-mcp-config", "--plugin-dir", plugin]
             stream = os.path.join(run, f"turn-{k}.stream.jsonl")
             with open(stream, "w", encoding="utf-8") as out, \
                     open(os.path.join(run, f"turn-{k}.stderr.txt"), "w", encoding="utf-8") as err:

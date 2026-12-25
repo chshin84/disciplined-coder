@@ -245,6 +245,7 @@ def opt(a, n):
 p, recs, rd, meta = run("A")
 ok(p.returncode == 0 and len(recs) == 3, f"실행기: 턴 수만큼 claude 를 실행한다 (rc={p.returncode}, {len(recs)}회)")
 ok([opt(r["argv"], "-p") for r in recs] == ["하나", "둘", "셋"], "실행기: 턴 k 에 k번째 메시지를 -p 로 넘긴다")
+ok(all("--strict-mcp-config" in r["argv"] for r in recs), "실행기: 계정에 붙은 외부 연결 도구를 싣지 않는다")
 sids = [opt(r["argv"], "--session-id") for r in recs[:1]] + [opt(r["argv"], "--resume") for r in recs[1:]]
 ok(len(sids) == 3 and sids[0] and len(set(sids)) == 1 and "--resume" not in recs[0]["argv"],
    "실행기: 첫 턴 --session-id, 이후 --resume 으로 같은 세션 id 를 쓴다")

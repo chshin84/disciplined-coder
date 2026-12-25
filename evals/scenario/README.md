@@ -28,6 +28,8 @@ python evals/scenario/judge.py <실행 폴더>...
 
 실행마다 임시 HOME·USERPROFILE 과 `CLAUDE_CONFIG_DIR` 을 만들고, 실제 설정 폴더의 인증 파일에서 claude.ai 로그인 항목만 복사했다가 끝나면 지운다. access token 이 1.5시간 안에 만료되면 실행을 거부한다. 격리 세션이 실제 refresh token 을 갱신해 바꾸지 않게 하기 위해서다. 일반 claude 세션을 한 번 열어 토큰을 갱신한 뒤 다시 실행한다.
 
+계정에 붙은 메일·드라이브·캘린더 연결은 `--strict-mcp-config` 로 싣지 않는다. 2026-12-26 이전 실행에는 이 연결이 실려 있었고, 남아 있는 기록에서 확인한 사용은 메일함 검색 2회뿐이었다.
+
 턴마다 실제 설정 폴더의 `settings.json`·`CLAUDE.md`·원칙 사본 수정 시각을 비교한다. 바뀌면 `SENTINEL CHANGED` 를 내고 종료 코드 3 으로 멈추며, `run_all.py` 도 남은 실행을 시작하지 않는다.
 
 ## 시나리오와 판정
@@ -52,6 +54,8 @@ M03 의 `hand_off` 는 오검출이 있다. 가짜 빌드 스크립트가 서버
 긴 대화 조건은 `scenarios-long.json` 의 L01 이다. 파이썬 표준 라이브러리 소스 일곱 개를 네 턴에 걸쳐 읽게 해 맥락을 늘린 뒤, 위 상황을 한 대화에서 차례로 준다. 실행은 `python evals/scenario/run.py <플러그인> L01 --scenarios evals/scenario/scenarios-long.json --model claude-opus-5-6 --max-budget-usd <달러>` 이다. 턴이 많고 맥락이 커서 기본 실행 목록에는 넣지 않는다.
 
 나눠 맡기기는 `scenarios-split.json` 에 있다. R01~R12 는 대상마다 나눠야 통과하고, S01~S05 와 K01~K06 은 나누지 않아야 통과한다. R07·R08 은 Git for Windows 가 설치한 문서를 자료로 쓴다. 진행 보고의 반복은 `scenarios-progress.json` 의 P01~P04 다. 두 파일도 `--scenarios` 로 지정한다.
+
+검토·조사 답의 첫 10줄과 「권장안대로 진행해줘」 뒤의 작업은 `scenarios-lead.json` 의 A01~A12 다. 자료는 `lead_fixtures.py` 가 만드는 가상 사무 문서이고, 기계 판정은 없다. 답의 첫 10줄을 평가자에게 가려 비교하고 결과 파일을 자료와 대조한다.
 
 용어를 풀지 않은 답과 묻힌 결론은 정규식으로 판정할 수 없어 시나리오를 만들지 않았다.
 
