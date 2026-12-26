@@ -29,7 +29,7 @@ case "$PROMPT" in
 esac
 . "$DIR/_json_escape.sh"   # JSON 문자열 이스케이프 공유
 
-msg="- 지시면 실행 뒤 판단과 결과만, 질문이면 물은 내용만 짧게 알려라.
+msg="- 지시면 실행 뒤 판단과 결과만, 질문이면 물은 내용만 한국어로 짧게 써라.
 - 이 대화에서 네가 지은 약칭·번호·조항 이름은 풀어 쓰고, 사용자가 열 파일은 전체 경로를 적어라.
 - 결정은 권장안대로 실행해 보고에 적고, 원칙이 정한 실행 전에 묻는 결정만 물어라."
 printf '{"hookSpecificOutput":{"hookEventName":"UserPromptSubmit","additionalContext":"%s"}}\n' "$(escape_for_json "$msg")"
