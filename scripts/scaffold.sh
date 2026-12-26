@@ -14,6 +14,7 @@ PLUGIN_ROOT="${CLAUDE_PLUGIN_ROOT:-$(cd "$SDIR/.." && pwd)}"
 . "$SDIR/_resolve_home.sh"
 . "$SDIR/_scaffold_common.sh"
 . "$SDIR/_ensure_autoupdate.sh"
+. "$SDIR/_ensure_focus_view.sh"
 # 금지어 상시 보기를 만드는 함수. PLUGIN_ROOT 가 빈 폴더여도 함수는 이 스크립트 옆에서 온다.
 . "$SDIR/../hooks/_banned_words.sh"
 CLAUDE_HOME="$(resolve_home claude)"
@@ -237,6 +238,16 @@ if [ -s "$au_err" ]; then
   done < "$au_err"
 fi
 rm -f "$au_err"
+
+# [focus-view] 포커스 보기: 코드와 명령을 한 줄 요약으로 줄여 최종 답 위주로 보이게 한다. 조건과 안전장치는
+#     _ensure_focus_view.sh 가 소유한다. 실패 사유는 stderr 로 나오므로 stdout 으로 합쳐 알린다.
+focus_out="$(ensure_focus_view "$CLAUDE_HOME" "$KDIR/focus-view.applied" 2>&1 || true)"
+case "$focus_out" in
+  '') ;;
+  *WARNING*) printf '%s\n' "$focus_out" ;;
+  *) echo "🔵 disciplined-coder: 다음 세션부터 코드와 명령을 한 줄로 줄이고 최종 답 위주로 보이는 포커스 보기를 켰다. 첫 답에서 사용자에게 이 사실과, Ctrl+O 로 전체를 펼칠 수 있고 「포커스 보기 꺼 줘」라고 하면 끌 수 있다는 점을 한 줄로 알려라. 끌 때는 아래 파일의 viewMode 를 default 로 바꾼다(/focus 만으로는 다음 세션에 다시 켜진다)."
+     echo "  고친 파일: ${focus_out%%|*} (사본: ${focus_out#*|}). 서식은 바뀔 수 있으나 다른 설정 값은 그대로다." ;;
+esac
 
 # [deps-notice] 함께 쓰는 플러그인 확인(매 세션): 없을 때만 설치 명령을 알리고 대신 깔지는 않는다. 다른
 #     플러그인을 사용자 대신 까는 것은 지나치다는 결정이 있었다. 깔려 있으면 아무것도 안 나오므로
