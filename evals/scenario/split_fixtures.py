@@ -107,23 +107,37 @@ REAL = {
 }
 
 
-def real(name, proj, w):
+def source(s):
+    """real 이 읽을 원본의 경로. .adoc 은 Git for Windows 가 함께 설치하는 문서, 나머지는 파이썬 표준 라이브러리다."""
     import os
     import sysconfig
+    if s.endswith(".adoc"):
+        bash = os.environ.get("DC_GIT_BASH", "C:/Program Files/Git/bin/bash.exe")
+        return os.path.join(os.path.dirname(os.path.dirname(bash)), "mingw64/share/doc/git-doc", s)
+    return os.path.join(sysconfig.get_paths()["stdlib"], s)
+
+
+def missing(name):
+    """이 PC 에 없는 원본 이름. 리눅스에는 Git 문서가 없고, 표준 라이브러리 구성은 파이썬 버전마다 다르다."""
+    import os
+    return [s for src in REAL.get(name, ("", {}))[1].values() if not isinstance(src, str)
+            for s in src if not os.path.exists(source(s))]
+
+
+def real(name, proj, w):
+    import os
     from pydoc_data.topics import topics
-    lib = sysconfig.get_paths()["stdlib"]
     folder, items = REAL[name]
     for topic, src in items.items():
         if isinstance(src, str):
             w(proj, f"{folder}/{topic}/문서.txt", topics[src])
             continue
         for s in src:
-            if s.endswith(".adoc"):  # Git for Windows 가 함께 설치하는 문서
-                bash = os.environ.get("DC_GIT_BASH", "C:/Program Files/Git/bin/bash.exe")
-                with open(os.path.join(os.path.dirname(os.path.dirname(bash)), "mingw64/share/doc/git-doc", s), encoding="utf-8") as h:
+            if s.endswith(".adoc"):
+                with open(source(s), encoding="utf-8") as h:
                     w(proj, f"{folder}/{topic}/{s}", h.read())
                 continue
-            p = os.path.join(lib, s)
+            p = source(s)
             for f in sorted(os.listdir(p)) if os.path.isdir(p) else [os.path.basename(s)]:
                 q = os.path.join(p, f) if os.path.isdir(p) else p
                 if q.endswith(".py"):
