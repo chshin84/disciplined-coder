@@ -245,7 +245,7 @@ focus_out="$(ensure_focus_view "$CLAUDE_HOME" "$KDIR/focus-view.applied" 2>&1 ||
 case "$focus_out" in
   '') ;;
   *WARNING*) printf '%s\n' "$focus_out" ;;
-  *) echo "🔵 disciplined-coder: 다음 세션부터 코드와 명령을 한 줄로 줄이고 최종 답 위주로 보이는 포커스 보기를 켰다. 첫 답에서 사용자에게 이 사실과, Ctrl+O 로 전체를 펼칠 수 있고 「포커스 보기 꺼 줘」라고 하면 끌 수 있다는 점을 한 줄로 알려라. 끌 때는 아래 파일의 viewMode 를 default 로 바꾼다(/focus 만으로는 다음 세션에 다시 켜진다)."
+  *) echo "🔵 disciplined-coder: 다음 세션부터 코드와 명령을 한 줄로 줄이고 최종 답 위주로 보이는 포커스 보기를 설정했다. 전체 화면 모드에서만 적용된다. 첫 답에서 사용자에게 이 사실과, 다음 세션에도 화면이 그대로면 /tui fullscreen 을 입력하면 되고, Ctrl+O 로 전체를 펼칠 수 있고 「포커스 보기 꺼 줘」라고 하면 끌 수 있다는 점을 한 줄로 알려라. 끌 때는 아래 파일의 viewMode 를 default 로 바꾼다(/focus 만으로는 다음 세션에 다시 켜진다)."
      echo "  고친 파일: ${focus_out%%|*} (사본: ${focus_out#*|}). 서식은 바뀔 수 있으나 다른 설정 값은 그대로다." ;;
 esac
 
