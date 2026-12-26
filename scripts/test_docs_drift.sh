@@ -647,10 +647,7 @@ check "상시 보기 행 수가 원본 표 행 수와 같다" "[ \"\$(grep -c '^
 check "원본 표의 금지어가 모두 상시 보기에 있다" "[ -z \"\$VIEW_MISS\" ]"
 
 echo "[지시문 금지어 — 실리는 지시문에 금지어가 백틱 밖에 없다]"
-# 모든 세션에 싣는 원칙 사본·상시 보기와 매 턴 리마인더가 대상이다. 모델이 지시문 낱말을 답에 그대로 옮기기 때문이다.
-REMIND_TXT="$BW/remind.txt"
-bash "$HERE/hooks/reply_reminder_userpromptsubmit.sh" </dev/null \
-  | json_run 'import json,sys; sys.stdout.write(json.load(sys.stdin)["hookSpecificOutput"]["additionalContext"])' > "$REMIND_TXT" || true
+# 모든 세션에 싣는 원칙 사본과 상시 보기가 대상이다. 모델이 지시문 낱말을 답에 그대로 옮기기 때문이다.
 IB_FX="$(mktemp -d)"
 check "원칙 사본에 금지어가 없다"   "[ -z \"\$(banned_report \"\$BW/pairs\" \"\$HERE/agent-principles.md\" \"\$BW/excl\")\" ]"
 check "상시 보기에 금지어가 없다"   "[ -z \"\$(banned_report \"\$BW/pairs\" \"\$VIEW\" \"\$BW/excl\")\" ]"
@@ -678,27 +675,16 @@ check "상시 보기 머리에 적용 제외 줄이 있다" "grep -qF '법령·�
 STEM_BAD="$(for w in 판 담 걸 자리 부분 영역; do grep -E "^- .*\`$w\`" "$VIEW" | grep -qF '뜻' || echo "$w"; done)"
 check "한 글자 어간 행이 상시 보기에 금지할 뜻을 싣는다" "[ -z \"\$STEM_BAD\" ]"
 
-echo "[상시 지시 — 리마인더의 묻는 조건과 분량]"
-# 묻는 조건은 원칙 `ROLES` 만 소유하고 리마인더 셋째 줄은 그 조건을 가리킨다(2026-12-25). 조건을 리마인더에 다시
-# 나열하면 메시지마다 실리는 분량이 늘고 두 목록이 갈라진다. 조건 목록은 "그 결정이 … 중 하나인지" 문장에서 뽑는다.
+echo "[상시 지시 — 묻는 조건과 분량]"
+# 묻는 조건은 원칙 `ROLES` 만 소유한다. 조건 목록은 "그 결정이 … 중 하나인지" 문장에서 뽑는다.
 ASK_CONDS="$(grep -m1 -F '그 결정이 ' "$CANON" | sed 's/.*그 결정이 //; s/ 중 하나인지.*//; s/([^)]*)//g' | sed 's/, /\n/g' | sed 's/[[:space:]]*$//' || true)"
 check "원칙에서 묻는 조건 낱말을 여럿 뽑는다" "[ \"\$(grep -c . <<<\"\$ASK_CONDS\")\" -gt 1 ]"
-check "리마인더가 원칙의 '실행 전에 묻는 결정' 을 가리킨다" "grep -qF '원칙이 정한 실행 전에 묻는 결정' \"\$REMIND_TXT\""
-# 원칙 합계 상한은 spec 2026-11-13-v2-rebuild-design 「완료 기준」의 값이고, 리마인더 상한은 2026-12-25 문구에 맞춘 값이다(줄바꿈 제외).
-REMIND_N="$(tr -d '\n' < "$REMIND_TXT" | LC_ALL=C.UTF-8 wc -m | tr -d ' ')"
+# 원칙 합계 상한은 spec 2026-11-13-v2-rebuild-design 「완료 기준」의 값이다.
 ALWAYS_N="$(cat "$CANON" "$VIEW" | LC_ALL=C.UTF-8 wc -m | tr -d ' ')"
-echo "    리마인더 $REMIND_N 자, 원칙 사본과 상시 보기 합계 $ALWAYS_N 자"
-check "리마인더가 150자 이하다" "[ -s \"\$REMIND_TXT\" ] && [ \"\$REMIND_N\" -le 150 ]"
+echo "    원칙 사본과 상시 보기 합계 $ALWAYS_N 자"
 check "원칙 사본과 상시 보기의 합이 9,600자 미만이다" "[ -s \"\$VIEW\" ] && [ \"\$ALWAYS_N\" -lt 9600 ]"
 
-echo "[상시 지시 — 위임 리마인더의 묻는 조건]"
-# 위임 리마인더(hooks/delegation_userpromptsubmit.sh)는 맡긴 뒤에도 원칙 `ROLES` 의 「실행 전에 묻」는 조건을 남긴다.
-# 원칙이 그 낱말을 잃거나 훅 문구가 다른 낱말로 바뀌면 두 지시 중 어느 쪽을 따를지 모델이 추정한다.
-DLG_TXT="$BW/delegation.txt"
-printf '{"session_id":"drift","hook_event_name":"UserPromptSubmit","prompt":"알아서 해 줘"}' | bash "$HERE/hooks/delegation_userpromptsubmit.sh" \
-  | json_run 'import json,sys; sys.stdout.write(json.load(sys.stdin)["hookSpecificOutput"]["additionalContext"])' > "$DLG_TXT" || true
 check "원칙 ROLES 에 '실행 전에 묻' 이 있다" "sed -n '/\`ROLES\`/,/\`REVERSIBLE\`/p' \"\$CANON\" | grep -qF '실행 전에 묻'"
-check "위임 리마인더에 '실행 전에 묻는 결정에 해당하지 않으면' 이 있다" "grep -qF '실행 전에 묻는 결정에 해당하지 않으면' \"\$DLG_TXT\""
 
 echo "[스킬 description — 호출 조건만 짧게]"
 # description 은 모든 세션에 실리므로 짧을수록 다른 지시가 덜 밀린다. 기준은 v2 설계 때의 합계 2,002자다
@@ -789,20 +775,7 @@ EOF2
 [ -n "$OLD_BAD" ] && printf '    옛 이름이 남은 곳:%s\n' "$OLD_BAD"
 check "옛 이름(spec_gate_sessionstart)을 가리키는 살아 있는 참조가 없다" "[ -n \"\$LIVE_DOCS\" ] && [ -z \"\$OLD_BAD\" ]"
 
-echo "[README — 리마인더 인용과 권한·출력 스타일 안내]"
-# README 가 인용한 매 턴 리마인더는 훅 출력(reply_reminder_userpromptsubmit.sh)과 줄마다 같아야 한다. 문구는 훅에서
-# 읽으므로 훅을 고치면 README 를 따라 고치지 않은 것이 여기서 실패한다.
-RM_MISS=""
-while IFS= read -r l; do
-  [ -n "$l" ] || continue
-  tr -d '\r' < "$README" | grep -qxF -- "$l" || RM_MISS="$RM_MISS [$l]"
-done <<<"$(tr -d '\r' < "$REMIND_TXT")"
-[ -n "$RM_MISS" ] && echo "    README 에 없는 리마인더 줄:$RM_MISS"
-check "README 의 매 턴 리마인더 인용이 훅 출력과 줄마다 같다" "[ -s \"\$REMIND_TXT\" ] && [ -z \"\$RM_MISS\" ]"
-# 위임 리마인더 문구를 README 가 옮겼다면 그 줄도 훅 출력과 같아야 한다.
-if grep -qF -- "$(tr -d '\r' < "$DLG_TXT" | sed 's/\. .*//')" "$README"; then
-  check "README 가 옮긴 위임 리마인더 문구가 훅 출력과 같다" "tr -d '\r' < \"\$README\" | grep -qxF -- \"\$(tr -d '\\r' < \"\$DLG_TXT\")\""
-fi
+echo "[README — 권한·출력 스타일 안내]"
 # 플러그인은 권한 모드와 허용 규칙을 배포할 수 없어 README 가 사용자 설정 안내를 맡는다(설계 2026-12-16-rebuild 유형 3 「새 구조」 4).
 check "README 에 권한 준비 안내(자동 모드·permissions.allow·~/.claude/settings.json·EnterWorktree)가 있다" \
   "grep -qF '자동 모드' \"\$README\" && grep -qF 'permissions.allow' \"\$README\" && grep -qF '~/.claude/settings.json' \"\$README\" && grep -qF 'EnterWorktree' \"\$README\""

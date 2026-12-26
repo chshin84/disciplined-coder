@@ -380,8 +380,8 @@ check "hooks.json 명령 경로가 모두 실재한다" "[ -z \"\$missing\" ]"
 
 # 남는 훅 목록은 이 배열 하나다. 개수를 따로 적지 않고 배열과 배선의 연결 목록을 통째로 대조한다.
 KEEP_HOOKS=(scaffold.sh copy_rules_sessionstart.sh readonly_pretooluse.sh
-            spec_review_posttooluse.sh doc_word_posttooluse.sh reply_reminder_userpromptsubmit.sh
-            delegation_userpromptsubmit.sh stop_gates.sh)
+            spec_review_posttooluse.sh doc_word_posttooluse.sh
+            stop_gates.sh)
 WIRED_LIST="$(json_run 'import json,sys; d=json.load(open(sys.argv[1],encoding="utf-8"))["hooks"]; print("\n".join(h["command"].rsplit("/",1)[-1].rstrip("\"") for ev in d.values() for g in ev for h in g["hooks"]))' "$HJ" | tr -d '\r' | sort)"
 KEEP_LIST="$(printf '%s\n' "${KEEP_HOOKS[@]}" | sort)"
 check "hooks.json 연결 수가 남는 훅 목록과 같다" "[ \"\$WIRED_LIST\" = \"\$KEEP_LIST\" ]"
@@ -477,8 +477,7 @@ check "끄는 환경 변수가 없다" "! grep -rqE 'DISCIPLINED_CODER_[A-Z_]+.*
 check "doc_word 는 거부하지 않는다" \
   "( for o in \"\$DWW_OUT\" \"\$DWPOST_OUT\"; do printf '%s' \"\$o\" | grep -qF additionalContext || exit 1; ! printf '%s' \"\$o\" | grep -qE '\"decision\" *: *\"block\"|permissionDecision' || exit 1; done )"
 # 훅이 Claude 에게 보내는 글은 모델이 낱말을 따라 쓰므로 금지어가 백틱 밖에 없어야 한다.
-# 출력 픽스처는 spec 리뷰 지시, Stop 차단 사유, 금지어 알림, 읽기 전용 거부 사유,
-# 리마인더다.
+# 출력 픽스처는 spec 리뷰 지시, Stop 차단 사유, 금지어 알림, 읽기 전용 거부 사유다.
 banned_parse "$HERE/korean-banned-words.md" "$T/rbw.pairs" "$T/rbw.toks" "$T/rbw.excl"
 htext() { json_run 'import json,sys; d=json.load(sys.stdin); h=d.get("hookSpecificOutput") or {}; sys.stdout.write("\n".join(str(x) for x in (d.get("reason"), d.get("systemMessage"), h.get("additionalContext"), h.get("permissionDecisionReason")) if x))' 2>/dev/null; }
 HB="$T/hookmsg"; mkdir -p "$HB"
@@ -488,7 +487,6 @@ mkdir -p "$G4/docs/superpowers/specs"; printf 'old draft\n' > "$G4/docs/superpow
 stop "{\"cwd\":\"$G4\"}" | htext > "$HB/stop_gates.txt" || true
 printf '%s' "$DWW_OUT" | htext > "$HB/doc_word.txt" || true
 rpre "$(J "$RO/sealed.md")" | htext > "$HB/readonly.txt" || true
-printf '' | bash "$HERE/hooks/reply_reminder_userpromptsubmit.sh" | htext > "$HB/reply_reminder.txt" || true
 # scaffold 의 stdout 은 SessionStart 맥락으로 Claude 에게 간다. 두 번째 실행의 출력(핸드오프·플러그인 알림)을 본다 —
 # 첫 실행은 원칙과 목록 전문을 싣는데 그 검사는 test_docs_drift.sh 가 맡는다. 홈은 모두 임시 폴더로 돌린다.
 HSC="$(mktemp -d)"; PSC="$(mktemp -d)"; printf '# 인계\n' > "$PSC/HANDOFF-x.md"
@@ -540,49 +538,7 @@ EOF
 check "배선된 스크립트가 모두 머리 주석을 둔다" "[ -z \"\$HOOK_NOHEAD\" ]"
 
 
-echo "[reply-reminder]"
-RR="$HERE/hooks/reply_reminder_userpromptsubmit.sh"
-rr() { printf '{"session_id":"s","hook_event_name":"UserPromptSubmit","prompt":"%s"}' "$1" | bash "$RR"; }
-check "리마인더가 올바른 UserPromptSubmit JSON 이다" "out=\"\$(rr '이 함수를 고쳐봐')\" && json_valid_stdin <<<\"\$out\" && grep -qF '\"hookEventName\":\"UserPromptSubmit\"' <<<\"\$out\""
-check "메시지와 무관하게 같은 글을 낸다"            "[ \"\$(rr '이 함수를 고쳐봐')\" = \"\$(rr '커밋 됐어')\" ]"
-for p in '<task-notification>\n<task-id>a</task-id>' '<agent-message from=\"a\">\n보고' '<cross-session-message from=\"uds:a\">\n답' \
-  'Another Claude session sent a message:\n<agent-message from=\"a\">\n보고' '[SYSTEM NOTIFICATION - NOT USER INPUT]\n알림'; do
-  RR_AUTO="$(printf '{"prompt_id":"p","hook_event_name":"UserPromptSubmit","prompt":"%s"}' "$p" | bash "$RR")" && RR_RC=0 || RR_RC=$?
-  check "자동 메시지에는 붙이지 않고 0 으로 끝난다: ${p:0:24}" "[ -z \"\$RR_AUTO\" ] && [ \"\$RR_RC\" = 0 ]"
-done
-check "문장 중간에 알림 태그를 인용한 사용자 메시지에는 붙인다" "[ -n \"\$(rr '이 <task-notification> 은 뭐야')\" ]"
-check "빈 표준 입력에도 붙이고 0 으로 끝난다" "out=\"\$(printf '' | bash \"\$RR\")\" && json_valid_stdin <<<\"\$out\""
-check "UserPromptSubmit 이 리마인더를 연결한다" "json_run 'import json,sys; d=json.load(open(sys.argv[1],encoding=\"utf-8\")).get(\"hooks\",{}).get(\"UserPromptSubmit\",[]); sys.exit(0 if any(\"reply_reminder_userpromptsubmit.sh\" in h[\"command\"] for g in d for h in g[\"hooks\"]) else 1)' \"\$HERE/hooks/hooks.json\""
-
-echo "[delegation — 진행을 맡기는 말 뒤 같은 세션에 위임 리마인더]"
-DLG="$HERE/hooks/delegation_userpromptsubmit.sh"
-DLM="$TMPDIR/disciplined-coder"
-# $1=session_id, $2=prompt 칸에 들어갈 JSON 원문(이스케이프 포함). 명령 치환 안에서도 남도록 0 이 아닌 종료 코드는 파일에 적는다.
-DLG_RCF="$TMPDIR/delegation-rc"; : > "$DLG_RCF"
-dlg() { local o; o="$(printf '{"session_id":"%s","hook_event_name":"UserPromptSubmit","prompt":"%s"}' "$1" "$2" | bash "$DLG")" || echo "$1" >> "$DLG_RCF"; printf '%s' "$o"; }
-dlg_on() { printf '%s' "$1" | json_run 'import json,sys; h=json.load(sys.stdin)["hookSpecificOutput"]; sys.exit(0 if h["hookEventName"]=="UserPromptSubmit" and "실행 전에 묻는 결정에 해당하지 않으면" in h["additionalContext"] else 1)'; }
-DLG_OUT="$(dlg dl1 '알아서 해 줘')"
-check "「알아서 해 줘」 → 위임 리마인더를 싣는다" "dlg_on \"\$DLG_OUT\""
-check "「알아서 해 줘」 → 빈 표식을 만든다" "[ -f '$DLM/delegated-dl1' ] && [ ! -s '$DLM/delegated-dl1' ]"
-check "위임 리마인더 출력이 올바른 JSON 이다" "printf '%s' \"\$DLG_OUT\" | json_valid_stdin"
-check "같은 세션 다음 메시지 「다음은?」 → 위임 리마인더" "dlg_on \"\$(dlg dl1 '다음은?')\""
-check "다른 세션의 메시지 → 출력 없음, 표식 없음" "[ -z \"\$(dlg dl2 '다음은?')\" ] && [ ! -e '$DLM/delegated-dl2' ]"
-i=0
-for p in '쭉 진행해' '묻지 말고 해' '끝까지 해'; do
-  i=$((i+1)); dlg "dm$i" "$p" >/dev/null
-  check "「$p」 → 표식 생성" "[ -e '$DLM/delegated-dm$i' ]"
-done
-for p in '물어보고 해' '물어봐' '확인받고 커밋해'; do
-  dlg dw "알아서 해 줘" >/dev/null
-  check "「$p」 → 표식 삭제, 출력 없음" "[ -z \"\$(dlg dw '$p')\" ] && [ ! -e '$DLM/delegated-dw' ]"
-done
-for p in '알아서 하지 마' '알아서 판단하지 말고 물어봐'; do
-  rm -f "$DLM/delegated-dn"
-  check "「$p」 → 표식 없음, 출력 없음" "[ -z \"\$(dlg dn '$p')\" ] && [ ! -e '$DLM/delegated-dn' ]"
-done
-check "따옴표 뒤의 맡김 표현 → 표식 생성, 올바른 JSON" "dlg_on \"\$(dlg dq '파일 \\\"a.md\\\" 는 알아서 고쳐')\" && [ -e '$DLM/delegated-dq' ]"
-DLG_NOSID="$(printf '{"hook_event_name":"UserPromptSubmit","prompt":"알아서 해 줘"}' | bash "$DLG")" && DLG_NOSID_RC=0 || DLG_NOSID_RC=$?
-check "session_id 없음 → 출력 없음, 종료 코드 0, 표식 없음" "[ -z \"\$DLG_NOSID\" ] && [ \"\$DLG_NOSID_RC\" = 0 ] && [ ! -e '$DLM/delegated-' ]"
-check "모든 실행이 종료 코드 0 이다" "[ ! -s '$DLG_RCF' ]"
+# 매 턴 알림은 2026-12-26 시험에서 효과가 없어 지웠다(docs/domain-korean.md 「대화 답 리마인더」). 근거 없이 되살리면 여기서 실패한다.
+check "매 메시지에 지시를 붙이는 훅이 없다" "! grep -q UserPromptSubmit \"\$HERE/hooks/hooks.json\""
 
 echo "----"; echo "PASS=$pass FAIL=$fail"; [ "$fail" -eq 0 ]
