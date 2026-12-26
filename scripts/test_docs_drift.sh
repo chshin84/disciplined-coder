@@ -599,59 +599,16 @@ echo "[standing-consent] the prior-art skill owns its approval rule"
 check "선행연구 스킬이 승인 규칙을 소유한다" "owns_sec \"\$AP\" '발동과 기록'"
 
 # --- lens-contract: 렌즈를 실행하는 스킬이 런타임 중립을 지킨다 ---
-# 렌즈 실행 규율은 `lens-review` 가 소유한다. 여기서는 그 스킬과 서브 세션 절차가
+# 렌즈 실행 규율은 `lens-review` 가 소유한다. 여기서는 그 스킬이
 # 관리 디렉터리 절대 경로를 박지 않는지만 본다.
 echo "[lens-contract] lens callers stay runtime-neutral"
-for s in lens-review nested-orchestration; do
-  F="$HERE/skills/$s/SKILL.md"
-  check "$s: 관리 디렉터리 절대경로 없음"   "! grep -qF '~/.claude/disciplined-coder/' '$F'"
-done
-NO_REF="$HERE/skills/nested-orchestration/references/sub-session-protocol.md"
-check "nested-orchestration 프로토콜: 관리 디렉터리 절대경로 없음" "! grep -qF '~/.claude/disciplined-coder/' '$NO_REF'"
+check "lens-review: 관리 디렉터리 절대경로 없음" "! grep -qF '~/.claude/disciplined-coder/' '$HERE/skills/lens-review/SKILL.md'"
 
 # --- 매니페스트 version 계약 ---
 # 버전은 marketplace.json 의 플러그인 항목에만 적는다(CONTRIBUTING.md). plugin.json 에 적으면 그 값이 우선해
 # marketplace.json 의 버전을 올려도 배포되지 않는다. 숫자 세 개가 아니면 컨트롤 타워가 버전을 비교하지 못한다.
 check "Claude 매니페스트에 version 없음"  "! grep -qE '\"version\"[[:space:]]*:' '$HERE/.claude-plugin/plugin.json'"
 check "marketplace.json 의 version 은 숫자 세 개다" "! grep -E '\"version\"[[:space:]]*:' '$HERE/.claude-plugin/marketplace.json' | grep -qvE ': \"[0-9]+\.[0-9]+\.[0-9]+\"'"
-
-echo "[nested-message-format] nested-orchestration 메시지 이름은 프로토콜 파일의 표에서만 정의한다"
-# 메시지 형식과 멈추는 기준은 서브 세션이 읽는 프로토콜 파일에 있고, SKILL.md 는 현재 세션의 절차만 둔다.
-# 정의된 이름은 손으로 적지 않고 프로토콜 파일 「메시지 형식」 절의 표 첫 칸(머리줄·사유 코드)에서 뽑는다.
-# 쓰인 이름은 두 파일에서 백틱으로 감싼 대문자 이름과 `BLOCKED <코드>` 의 코드다. 정의되지 않은 이름을
-# 쓰면 실패한다 — 메시지를 지우거나 이름을 바꾸고 한쪽만 고친 상태를 잡는다.
-NO_DOC="$HERE/skills/nested-orchestration/SKILL.md"
-NO_PROTO="$HERE/skills/nested-orchestration/references/sub-session-protocol.md"
-# 같은 규칙을 두 곳에 두지 않는다 — SKILL.md 에 그 절이 다시 생기면 실패한다.
-check "SKILL.md 에 「메시지 형식」 절이 없다" "! has_sec \"\$NO_DOC\" '메시지 형식'"
-check "SKILL.md 에 「멈추는 기준」 절이 없다" "! has_sec \"\$NO_DOC\" '멈추는 기준'"
-nested_defined() {  # 프로토콜 파일 「메시지 형식」 표의 첫 칸 이름
-  doc_sec "$NO_PROTO" '메시지 형식' | grep -oE '^\| `[A-Za-z_-]+' | sed 's/^| `//' | LC_ALL=C sort -u
-}
-nested_used() {  # $@=파일 → 메시지 자리에 쓰인 메시지 이름과 사유 코드
-  # 백틱 안 대문자 이름은 원칙 ID·약어(`SDD`)와 구별되지 않으므로 메시지 자리에 놓인 이름만 본다. 메시지 자리는
-  # `BLOCKED <코드>` 의 코드, 표 첫 칸의 소문자 사유 코드, SKILL.md 「BLOCKED 처리」 표의 마지막 칸(보낼 메시지)이다.
-  local f
-  for f in "$@"; do
-    grep -oE '`BLOCKED [a-z-]+`|^\| `[a-z][a-z-]*`' "$f" | sed 's/^| //' | tr -d '`' | sed 's/^BLOCKED //' || true
-    doc_sec "$f" 'BLOCKED 처리' | grep -E '^\|' | awk -F'|' 'NF > 3 { print $(NF-1) }' | grep -oE '`[A-Z][A-Z_]*(-[A-Z]+)*`' | tr -d '`' || true
-  done | LC_ALL=C sort -u
-}
-nested_undefined() {  # $@=파일 → 정의되지 않은 이름
-  comm -23 <(nested_used "$@") <(nested_defined)
-}
-NO_DEF="$(nested_defined)"
-check "정의된 이름을 표에서 뽑았다" "grep -qx 'BLOCKED' <<<\"\$NO_DEF\" && grep -qx 'user-decision' <<<\"\$NO_DEF\""
-NO_UNDEF="$(nested_undefined "$NO_DOC" "$NO_PROTO")"
-[ -n "$NO_UNDEF" ] && echo "    정의되지 않은 메시지 이름:$(printf ' %s' $NO_UNDEF)"
-check "두 파일이 쓰는 메시지 이름이 모두 표에 정의되어 있다" "[ -z \"\$NO_UNDEF\" ]"
-# 결함 주입 — 정의되지 않은 이름을 넣은 사본에서 검사가 그 이름을 잡아야 한다.
-# 가짜 행은 「BLOCKED 처리」 표 안에 넣어야 마지막 칸이 메시지 자리로 읽힌다. 메시지 자리 밖의 원칙 ID(`ROLES`)는 잡지 않는다.
-NO_CUT="$(mktemp)"
-awk '{ print } /^\| `dependency-add`/ { print "| `bogus-row`(유형) | 할 일 | 요청한 쪽에 `BOGUS-MESSAGE` |" }' "$NO_DOC" > "$NO_CUT"
-printf '%s\n' '`BLOCKED bogus-code` 와 원칙 `ROLES`' >> "$NO_CUT"
-check "도출 검사가 정의되지 않은 이름을 잡는다" "[ \"\$(nested_undefined '$NO_CUT' | tr '\n' ' ')\" = 'BOGUS-MESSAGE bogus-code bogus-row ' ]"
-check "SKILL.md 머리가 프로토콜 파일 경로를 적는다" "grep -qF 'references/sub-session-protocol.md' \"\$NO_DOC\""
 
 echo "[선행연구 스킬]"
 RDEF="$HERE/agents/researcher.md"
@@ -690,10 +647,7 @@ check "상시 보기 행 수가 원본 표 행 수와 같다" "[ \"\$(grep -c '^
 check "원본 표의 금지어가 모두 상시 보기에 있다" "[ -z \"\$VIEW_MISS\" ]"
 
 echo "[지시문 금지어 — 실리는 지시문에 금지어가 백틱 밖에 없다]"
-# 모든 세션에 싣는 원칙 사본·상시 보기와 매 턴 리마인더가 대상이다. 모델이 지시문 낱말을 답에 그대로 옮기기 때문이다.
-REMIND_TXT="$BW/remind.txt"
-bash "$HERE/hooks/reply_reminder_userpromptsubmit.sh" </dev/null \
-  | json_run 'import json,sys; sys.stdout.write(json.load(sys.stdin)["hookSpecificOutput"]["additionalContext"])' > "$REMIND_TXT" || true
+# 모든 세션에 싣는 원칙 사본과 상시 보기가 대상이다. 모델이 지시문 낱말을 답에 그대로 옮기기 때문이다.
 IB_FX="$(mktemp -d)"
 check "원칙 사본에 금지어가 없다"   "[ -z \"\$(banned_report \"\$BW/pairs\" \"\$HERE/agent-principles.md\" \"\$BW/excl\")\" ]"
 check "상시 보기에 금지어가 없다"   "[ -z \"\$(banned_report \"\$BW/pairs\" \"\$VIEW\" \"\$BW/excl\")\" ]"
@@ -704,7 +658,7 @@ printf '%s\n' '실적이 컨센서스를 웃돌았다.' '수요가 전망치를 
   '대법원 판결이 나왔다.' '전담 조직을 두었다.' '부분 상환과 부분 체결을 처리했다.' '사업 영역을 넓혔다.' '영역형 차트를 쓴다.' \
   '소수점 이하 두 자리와 세 자리로 맞춘다.' '실행에 2시간 걸립니다.' '처리에 3일 걸린다.' '빨간색 막대는 상승일이다.' \
   '초록색 선은 이동평균이다.' '제목은 가운데 정렬이다.' '3개월에 한 번꼴로 점검한다.' '납입 회차별 이자를 계산한다.' \
-  '재지급 대상자를 뽑는다.' '재지시를 받았다.' > "$FP_FX"
+  '재지급 대상자를 뽑는다.' '재지시를 받았다.' '오류가 일찍 잡혔다.' > "$FP_FX"
 FP_HITS="$(banned_report "$BW/pairs" "$FP_FX" "$BW/excl")"
 [ -n "$FP_HITS" ] && printf '    오검출:\n%s\n' "$FP_HITS"
 check "적대 점검 오검출 표본에서 금지어를 검출하지 않는다" "[ -z \"\$FP_HITS\" ]"
@@ -721,29 +675,16 @@ check "상시 보기 머리에 적용 제외 줄이 있다" "grep -qF '법령·�
 STEM_BAD="$(for w in 판 담 걸 자리 부분 영역; do grep -E "^- .*\`$w\`" "$VIEW" | grep -qF '뜻' || echo "$w"; done)"
 check "한 글자 어간 행이 상시 보기에 금지할 뜻을 싣는다" "[ -z \"\$STEM_BAD\" ]"
 
-echo "[상시 지시 — 리마인더의 묻는 조건과 분량]"
-# 리마인더 셋째 줄은 원칙 `ROLES` 의 묻는 조건과 같은 낱말이어야 한다. 낱말이 갈라지면 두 지시 중 어느 쪽을 따를지 모델이 추정한다.
-# 조건 목록은 원칙의 "그 결정이 … 중 하나인지" 문장에서 괄호를 걷고 쉼표로 나눠 뽑는다.
+echo "[상시 지시 — 묻는 조건과 분량]"
+# 묻는 조건은 원칙 `ROLES` 만 소유한다. 조건 목록은 "그 결정이 … 중 하나인지" 문장에서 뽑는다.
 ASK_CONDS="$(grep -m1 -F '그 결정이 ' "$CANON" | sed 's/.*그 결정이 //; s/ 중 하나인지.*//; s/([^)]*)//g' | sed 's/, /\n/g' | sed 's/[[:space:]]*$//' || true)"
-ASK_MISS="$(while IFS= read -r c; do [ -n "$c" ] && ! grep -qF -- "$c" "$REMIND_TXT" && echo "$c"; done <<<"$ASK_CONDS" || true)"
-[ -n "$ASK_MISS" ] && printf '    리마인더에 없는 조건:\n%s\n' "$ASK_MISS"
 check "원칙에서 묻는 조건 낱말을 여럿 뽑는다" "[ \"\$(grep -c . <<<\"\$ASK_CONDS\")\" -gt 1 ]"
-check "리마인더에 원칙의 묻는 조건 낱말이 모두 있다" "[ -z \"\$ASK_MISS\" ]"
-# 상한은 spec 2026-11-13-v2-rebuild-design 「완료 기준」의 값이다(리마인더는 줄바꿈 제외).
-REMIND_N="$(tr -d '\n' < "$REMIND_TXT" | LC_ALL=C.UTF-8 wc -m | tr -d ' ')"
+# 원칙 합계 상한은 spec 2026-11-13-v2-rebuild-design 「완료 기준」의 값이다.
 ALWAYS_N="$(cat "$CANON" "$VIEW" | LC_ALL=C.UTF-8 wc -m | tr -d ' ')"
-echo "    리마인더 $REMIND_N 자, 원칙 사본과 상시 보기 합계 $ALWAYS_N 자"
-check "리마인더가 217자 이하다" "[ -s \"\$REMIND_TXT\" ] && [ \"\$REMIND_N\" -le 217 ]"
+echo "    원칙 사본과 상시 보기 합계 $ALWAYS_N 자"
 check "원칙 사본과 상시 보기의 합이 9,600자 미만이다" "[ -s \"\$VIEW\" ] && [ \"\$ALWAYS_N\" -lt 9600 ]"
 
-echo "[상시 지시 — 위임 리마인더의 묻는 조건]"
-# 위임 리마인더(hooks/delegation_userpromptsubmit.sh)는 맡긴 뒤에도 원칙 `ROLES` 의 「실행 전에 묻」는 조건을 남긴다.
-# 원칙이 그 낱말을 잃거나 훅 문구가 다른 낱말로 바뀌면 두 지시 중 어느 쪽을 따를지 모델이 추정한다.
-DLG_TXT="$BW/delegation.txt"
-printf '{"session_id":"drift","hook_event_name":"UserPromptSubmit","prompt":"알아서 해 줘"}' | bash "$HERE/hooks/delegation_userpromptsubmit.sh" \
-  | json_run 'import json,sys; sys.stdout.write(json.load(sys.stdin)["hookSpecificOutput"]["additionalContext"])' > "$DLG_TXT" || true
 check "원칙 ROLES 에 '실행 전에 묻' 이 있다" "sed -n '/\`ROLES\`/,/\`REVERSIBLE\`/p' \"\$CANON\" | grep -qF '실행 전에 묻'"
-check "위임 리마인더에 '실행 전에 묻는 결정에 해당하지 않으면' 이 있다" "grep -qF '실행 전에 묻는 결정에 해당하지 않으면' \"\$DLG_TXT\""
 
 echo "[스킬 description — 호출 조건만 짧게]"
 # description 은 모든 세션에 실리므로 짧을수록 다른 지시가 덜 밀린다. 기준은 v2 설계 때의 합계 2,002자다
@@ -834,20 +775,7 @@ EOF2
 [ -n "$OLD_BAD" ] && printf '    옛 이름이 남은 곳:%s\n' "$OLD_BAD"
 check "옛 이름(spec_gate_sessionstart)을 가리키는 살아 있는 참조가 없다" "[ -n \"\$LIVE_DOCS\" ] && [ -z \"\$OLD_BAD\" ]"
 
-echo "[README — 리마인더 인용과 권한·출력 스타일 안내]"
-# README 가 인용한 매 턴 리마인더는 훅 출력(reply_reminder_userpromptsubmit.sh)과 줄마다 같아야 한다. 문구는 훅에서
-# 읽으므로 훅을 고치면 README 를 따라 고치지 않은 것이 여기서 실패한다.
-RM_MISS=""
-while IFS= read -r l; do
-  [ -n "$l" ] || continue
-  tr -d '\r' < "$README" | grep -qxF -- "$l" || RM_MISS="$RM_MISS [$l]"
-done <<<"$(tr -d '\r' < "$REMIND_TXT")"
-[ -n "$RM_MISS" ] && echo "    README 에 없는 리마인더 줄:$RM_MISS"
-check "README 의 매 턴 리마인더 인용이 훅 출력과 줄마다 같다" "[ -s \"\$REMIND_TXT\" ] && [ -z \"\$RM_MISS\" ]"
-# 위임 리마인더 문구를 README 가 옮겼다면 그 줄도 훅 출력과 같아야 한다.
-if grep -qF -- "$(tr -d '\r' < "$DLG_TXT" | sed 's/\. .*//')" "$README"; then
-  check "README 가 옮긴 위임 리마인더 문구가 훅 출력과 같다" "tr -d '\r' < \"\$README\" | grep -qxF -- \"\$(tr -d '\\r' < \"\$DLG_TXT\")\""
-fi
+echo "[README — 권한·출력 스타일 안내]"
 # 플러그인은 권한 모드와 허용 규칙을 배포할 수 없어 README 가 사용자 설정 안내를 맡는다(설계 2026-12-16-rebuild 유형 3 「새 구조」 4).
 check "README 에 권한 준비 안내(자동 모드·permissions.allow·~/.claude/settings.json·EnterWorktree)가 있다" \
   "grep -qF '자동 모드' \"\$README\" && grep -qF 'permissions.allow' \"\$README\" && grep -qF '~/.claude/settings.json' \"\$README\" && grep -qF 'EnterWorktree' \"\$README\""
@@ -858,14 +786,13 @@ check "README 에 출력 스타일 이름과 /config 선택 안내가 있다" "[
 echo "[이름 실재 — 원칙·README·스킬이 가리키는 스킬·에이전트 이름]"
 # 실재하는 이름은 skills/·agents/·commands/ 폴더와 docs/ 문서에서 도출한다. 찾는 꼴은 `disciplined-coder:X`·
 # `@agent-disciplined-coder:X` 와, 백틱 안에서 이 플러그인의 스킬·에이전트 이름과 첫 낱말이 같은 이름이다.
-# 다른 플러그인의 이름(brainstorming·kw-doc-formats 등)은 첫 낱말이 달라 보지 않는다. nested-orchestration 은
-# 재건축에서 손대지 않으므로(plan 2026-12-16-rebuild Global Constraints) 대상 문서에서 뺀다.
+# 다른 플러그인의 이름(brainstorming·kw-doc-formats 등)은 첫 낱말이 달라 보지 않는다.
 OWN_NAMES="$(cd "$HERE" && { ls -d skills/*/ | sed 's#skills/##; s#/$##'; ls agents/*.md commands/*.md workflows/*.js 2>/dev/null | sed 's#.*/##; s#\.[a-z]*$##'; } | sort -u)"
 # 백틱 이름의 첫 낱말은 스킬·에이전트 이름에서만 뽑는다. 워크플로 이름의 첫 낱말(prior)까지 넣으면 기록 종류
 # `prior-art` 같은 이름 아닌 낱말을 잡는다. 워크플로는 `disciplined-coder:X` 꼴로만 가리킨다.
 OWN_PREFIX="$(cd "$HERE" && { ls -d skills/*/ | sed 's#skills/##; s#/$##'; ls agents/*.md | sed 's#.*/##; s#\.md$##'; } | sed 's/-.*//' | sort -u | tr '\n' '|' | sed 's/|$//')"
 name_exists() { grep -qxF -- "$1" <<<"$OWN_NAMES" || [ -f "$HERE/docs/$1.md" ]; }
-NM_SRC="$(cd "$HERE" && ls agent-principles.md README.md skills/*/SKILL.md | grep -v '^skills/nested-orchestration/')"
+NM_SRC="$(cd "$HERE" && ls agent-principles.md README.md skills/*/SKILL.md)"
 NM_FOUND="$(cd "$HERE" && { grep -ohE '(@agent-)?disciplined-coder:[a-z][a-z0-9-]*' $NM_SRC | sed 's/.*://'
   grep -ohE "\`($OWN_PREFIX)-[a-z0-9-]+\`" $NM_SRC | tr -d '\`'; } | sort -u)"
 NM_BAD=""
