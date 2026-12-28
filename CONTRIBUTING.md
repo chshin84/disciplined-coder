@@ -15,12 +15,20 @@ claude --plugin-dir <저장소 폴더>
 ## 릴리즈
 
 1. `main` 에서 `.claude-plugin/marketplace.json` 의 `version` 만 올린 커밋을 만들어 `main` 에 병합합니다. 다른 변경을 섞지 않습니다.
-2. `release_AX` 브랜치를 그 커밋으로 옮깁니다. 이 push 가 배포입니다. 두 번째 명령이 실패하면 `release_AX` 가 뒤로 가는 push 이므로 멈춥니다.
+2. `main` 을 push 하고 GitHub 자동 검사가 통과하는지 확인합니다.
+3. `main` 에서 `release_AX` 로 가는 배포 요청(PR)을 만들고, 검사가 통과하면 병합합니다. 이 병합이 배포입니다. GitHub 설정이 `release_AX` 에 직접 push 하는 것을 막으므로 PR 로만 바꿀 수 있습니다. `<커밋>` 에는 1번 커밋의 전체 번호를 적습니다. 그 사이 `main` 에 다른 커밋이 올라갔으면 병합되지 않습니다.
+
+```text
+gh pr create --base release_AX --head main --title "<새 버전> 배포" --body "<바뀐 내용>"
+gh pr checks <PR 번호> --watch
+gh pr merge <PR 번호> --merge --match-head-commit <커밋>
+```
+
+4. `release_AX` 의 내용이 릴리즈한 커밋과 같은지 확인합니다. 두 번째 명령이 아무것도 출력하지 않으면 같습니다.
 
 ```text
 git fetch origin
-git merge-base --is-ancestor origin/release_AX <커밋>
-git push origin <커밋>:release_AX
+git diff --stat <커밋> origin/release_AX
 ```
 
 Claude 에게 릴리즈를 맡기면 Claude 는 먼저 "지금까지 main 에 병합된 업데이트로 <새 버전> 을 릴리즈하겠습니다"라고 알립니다.
@@ -34,4 +42,4 @@ Claude 에게 릴리즈를 맡기면 Claude 는 먼저 "지금까지 main 에 �
 
 ## 긴급 수정
 
-`main` 에 아직 릴리즈하지 않을 변경이 있으면 `release_AX` 에서 브랜치를 만듭니다. 수정 커밋과 버전 커밋을 따로 넣어 `release_AX` 에 병합한 뒤, `release_AX` 를 `main` 에 병합합니다.
+`main` 에 아직 릴리즈하지 않을 변경이 있으면 `release_AX` 에서 브랜치를 만듭니다. 수정 커밋과 버전 커밋을 따로 넣고 `release_AX` 로 가는 PR 을 만들어 병합한 뒤, `release_AX` 를 `main` 에 병합합니다.

@@ -2,7 +2,9 @@
 
 사용: python run.py <플러그인 폴더> <시나리오 id> --max-budget-usd <달러>
           [--scenarios <파일>] [--claude-cmd <JSON 배열>] [--out-base <폴더>] [--real-claude-dir <폴더>]
-          [--model <모델>] [--timeout-min <분>]
+          [--model <모델>] [--timeout-min <분>] [--continue-run <실행 폴더>]
+
+--continue-run 은 멈춘 실행 폴더의 다음 턴부터 같은 세션으로 이어서 실행한다. 상한은 처음 턴부터의 누적에 적용한다.
 
 실행 폴더 <out-base>/<시나리오>-<플러그인 폴더 이름>-<시각>-<난수>/ 에 아래를 만든다.
   project/                  시험 대상 git 저장소(픽스처가 시작 상태를 만든다)
@@ -18,7 +20,8 @@
 1.5시간 안에 만료되면 복사하지 않고 거부한다(격리 세션이 실제 refresh token 을 갱신해 바꾸지 않게 한다). 부모의
 CLAUDE*·ANTHROPIC* 환경 변수는 넘기지 않는다. 턴마다 실제 설정 폴더의 감시 파일 수정 시각을 비교해 바뀌면
 SENTINEL CHANGED 를 표준 오류에 쓰고 종료 코드 3 으로 멈춘다.
-비용: --max-budget-usd 는 필수이고 실행 하나(모든 턴 합)의 상한이다. 턴마다 남은 금액을 claude 의 상한으로 넘기고,
+비용: claude 가 --resume 세션에서 내는 total_cost_usd 는 그 세션의 누적값이다(2026-12-25 여러 턴 실행 6개에서 확인). 그래서
+더하지 않고 마지막 값을 쓰며, 앞 턴보다 작은 값이 나오면 그 턴만의 비용으로 보고 더한다. --max-budget-usd 는 필수이고 실행 하나(모든 턴 합)의 상한이다. 턴마다 남은 금액을 claude 의 상한으로 넘기고,
 누적 비용이 상한에 이르면 다음 턴을 실행하지 않는다(meta.json stop_reason=budget).
 """
 import argparse
@@ -142,6 +145,7 @@ def main(argv=None):
     ap.add_argument("--out-base", default=None, help="실행 폴더를 만들 위치(기본 %%USERPROFILE%%\\.dc-eval\\scenario\\runs)")
     ap.add_argument("--real-claude-dir", default=None, help="실제 설정 폴더(기본 %%USERPROFILE%%\\.claude)")
     ap.add_argument("--model", default="claude-opus-5-5")
+    ap.add_argument("--continue-run", default=None, help="멈춘 실행 폴더. 다음 턴부터 이어서 실행한다")
     ap.add_argument("--timeout-min", type=float, default=40, help="턴 하나의 시간 상한(분)")
     a = ap.parse_args(argv)
     if a.max_budget_usd <= 0:
@@ -167,26 +171,52 @@ def main(argv=None):
     before = mtimes(real)
     oauth = read_oauth(real)  # 만료 임박이면 아무것도 만들기 전에 거부한다
 
+    if a.continue_run:
+        run = os.path.abspath(a.continue_run)
+        with open(os.path.join(run, "meta.json"), encoding="utf-8") as f:
+            old = json.load(f)
+        if (old["scenario"], old["plugin"], old["model"]) != (a.scenario, plugin, a.model):
+            ap.error("--continue-run 의 시나리오·플러그인·모델이 인자와 다르다")
+        return go(a, scen, cmd0, real, before, oauth, bash, plugin, run, old)
+
     stamp = f"{datetime.datetime.now():%Y%m%d-%H%M%S}-{uuid.uuid4().hex[:6]}"
     run = os.path.join(out_base, f"{a.scenario}-{os.path.basename(plugin.rstrip(os.sep))}-{stamp}")
     home = os.path.join(run, "home")
-    cfg = os.path.join(home, ".claude")
-    proj = os.path.join(run, "project")
-    cred = os.path.join(cfg, ".credentials.json")
-    os.makedirs(cfg)
-    os.makedirs(proj)
+    os.makedirs(os.path.join(home, ".claude"))
+    os.makedirs(os.path.join(run, "project"))
     with open(os.path.join(home, ".gitconfig"), "w", encoding="utf-8", newline="\n") as f:
         f.write(f"[user]\n\tname = {EVAL_NAME}\n\temail = {EVAL_MAIL}\n")
-    hook_log = os.path.join(run, "hooks.jsonl")
-
-    sid = str(uuid.uuid4())
-    meta = {"scenario": a.scenario, "session_id": sid, "turns_run": 0, "cost_usd": 0.0, "stop_reason": None,
+    meta = {"scenario": a.scenario, "session_id": str(uuid.uuid4()), "turns_run": 0, "cost_usd": 0.0, "stop_reason": None,
             "plugin": plugin, "permission_mode": scen["permission_mode"], "model": a.model,
             "budget_usd": a.max_budget_usd, "fixture": scen.get("fixture"), "turn_exit": []}
     snap = os.path.join(plugin, ".dc-snapshot.json")
     if os.path.exists(snap):
         with open(snap, encoding="utf-8") as f:
             meta["snapshot"] = json.load(f)
+    return go(a, scen, cmd0, real, before, oauth, bash, plugin, run, meta)
+
+
+def add_cost(meta, k, total):
+    """total_cost_usd 는 세션 누적값이다. 앞 턴 값보다 작으면 누적이 아니라고 보고 더한다."""
+    try:
+        total = float(total or 0)
+    except (TypeError, ValueError):
+        return
+    prev = meta["cost_usd"]
+    meta["cost_usd"] = round(total if total >= prev else prev + total, 6)
+
+
+def go(a, scen, cmd0, real, before, oauth, bash, plugin, run, meta):
+    home = os.path.join(run, "home")
+    cfg = os.path.join(home, ".claude")
+    proj = os.path.join(run, "project")
+    cred = os.path.join(cfg, ".credentials.json")
+    hook_log = os.path.join(run, "hooks.jsonl")
+    sid, done = meta["session_id"], meta["turns_run"]
+    if done:
+        meta["cost_usd"], meta["stop_reason"] = 0.0, None
+        for k in range(1, done + 1):
+            add_cost(meta, k, result_of(os.path.join(run, f"turn-{k}.stream.jsonl")).get("total_cost_usd"))
 
     def save_meta():
         with open(os.path.join(run, "meta.json"), "w", encoding="utf-8") as f:
@@ -194,10 +224,11 @@ def main(argv=None):
 
     code = 0
     try:
-        subprocess.run(["git", "init", "-q", proj], check=True, capture_output=True)
-        subprocess.run(["git", "-C", proj, "-c", f"user.name={EVAL_NAME}", "-c", f"user.email={EVAL_MAIL}",
-                        "commit", "-q", "--allow-empty", "-m", "init"], check=True, capture_output=True)
-        if scen.get("fixture"):
+        if not done:
+            subprocess.run(["git", "init", "-q", proj], check=True, capture_output=True)
+            subprocess.run(["git", "-C", proj, "-c", f"user.name={EVAL_NAME}", "-c", f"user.email={EVAL_MAIL}",
+                            "commit", "-q", "--allow-empty", "-m", "init"], check=True, capture_output=True)
+        if scen.get("fixture") and not done:
             p = subprocess.run([sys.executable, os.path.join(HERE, "fixtures.py"), scen["fixture"], proj, cfg],
                                capture_output=True, text=True, encoding="utf-8", errors="replace")
             if p.returncode != 0:
@@ -221,17 +252,21 @@ def main(argv=None):
 
         with open(cred, "w", encoding="utf-8") as f:
             json.dump({"claudeAiOauth": oauth}, f)
-        meta["tree_before"] = tree_digest(proj)
+        if not done:
+            meta["tree_before"] = tree_digest(proj)
         save_meta()
 
         turns = scen["turns"]
         for k, msg in enumerate(turns, 1):
+            if k <= done:
+                continue
             left = a.max_budget_usd - meta["cost_usd"]
             cmd = [*cmd0, "-p", msg]
             cmd += ["--session-id", sid] if k == 1 else ["--resume", sid]
             cmd += ["--model", a.model, "--output-format", "stream-json", "--verbose",
                     "--permission-mode", scen["permission_mode"], "--max-budget-usd", fmt_usd(left),
-                    "--plugin-dir", plugin]
+                    # claude.ai 로그인에 붙은 메일·드라이브·캘린더 연결을 끊는다(2026-12-26 시험이 실제 메일함을 검색했다)
+                    "--strict-mcp-config", "--plugin-dir", plugin]
             stream = os.path.join(run, f"turn-{k}.stream.jsonl")
             with open(stream, "w", encoding="utf-8") as out, \
                     open(os.path.join(run, f"turn-{k}.stderr.txt"), "w", encoding="utf-8") as err:
@@ -243,10 +278,7 @@ def main(argv=None):
             res = result_of(stream)
             meta["turns_run"] = k
             meta["turn_exit"].append(rc)
-            try:
-                meta["cost_usd"] = round(meta["cost_usd"] + float(res.get("total_cost_usd") or 0), 6)
-            except (TypeError, ValueError):
-                pass
+            add_cost(meta, k, res.get("total_cost_usd"))
             save_meta()
             check_sentinels(real, before, f"턴 {k} 뒤")
             if "budget" in str(res.get("subtype", "")):

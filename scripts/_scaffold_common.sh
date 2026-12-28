@@ -12,8 +12,9 @@ SCAFFOLD_REFS="skills/managing-docs/SKILL.md=managing-docs/SKILL.md skills/manag
 # 목록 밖을 훑는다. 파일 이름을 다른 곳에 다시 적지 않는다 — 여기만 고친다.
 # plugin-notice.skip 은 함께 쓰는 플러그인 알림을 끄려고 사용자가 이름을 적는 파일이라, 스캐폴드가
 # 만들지도 지우지도 않지만 잔존 경고를 내서도 안 된다.
+# focus-view.applied 는 포커스 보기를 이 PC 에 한 번 채웠다는 표시다(_ensure_focus_view.sh).
 # reviews 는 lens-review 가 다른 프로젝트의 전달 문서를 검진한 기록을 두는 폴더다(managing-docs 「기록 파일 이름 규칙」).
-SCAFFOLD_WHITELIST="$SCAFFOLD_FILES managing-docs lens-review reviews backups plugin-notice.skip"
+SCAFFOLD_WHITELIST="$SCAFFOLD_FILES managing-docs lens-review reviews backups plugin-notice.skip focus-view.applied"
 # $1=설정 홈. 설치 기록(installed_plugins.json)이 가리키는 우리 플러그인 폴더를 낸다. 호출자가 _json_valid.sh 를 source 한다.
 installed_path() {
   json_run '

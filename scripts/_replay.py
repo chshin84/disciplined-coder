@@ -250,7 +250,10 @@ def context(cond):
         for l in rev_lines(cond)[1:]:
             if l.startswith('extra='):
                 text += NL + NL + open(l[6:], encoding='utf-8').read()
-    hook = show(rev, 'hooks/reply_reminder_userpromptsubmit.sh')
+    try:  # 매 턴 알림을 지운 커밋(2026-12-26 이후)에는 훅 파일이 없다
+        hook = show(rev, 'hooks/reply_reminder_userpromptsubmit.sh')
+    except subprocess.CalledProcessError:
+        return rev, text, ''
     remind = hook.split('msg="', 1)[1].split('"' + NL + 'printf', 1)[0]
     return rev, text, remind
 
@@ -429,7 +432,7 @@ def run(t, out_dir, cond, rev, text, remind):
         open(cfg + '/settings.json', 'w', encoding='utf-8').write('{"outputStyle": "Concise"}')
         hist, ask, old = conversation(session_path(t), t['correction_uuid'])
         judge_ask = ask
-        ask = ask + NL + NL + skills_block(cond) + '<system-reminder>' + NL + 'UserPromptSubmit hook additional context:' + NL + remind + NL + '</system-reminder>' + NL
+        ask = ask + NL + NL + skills_block(cond) + ('<system-reminder>' + NL + 'UserPromptSubmit hook additional context:' + NL + remind + NL + '</system-reminder>' + NL if remind else '')
         if os.environ.get('REPLAY_BACKEND') == 'api':
             if tools:
                 return f'{idx} FAIL REPLAY_BACKEND=api 는 -tools 조건을 지원하지 않는다'
@@ -541,7 +544,8 @@ def main(argv):
         sys.stdout.reconfigure(encoding='utf-8')
         print(text)
         print()
-        print('<system-reminder>' + NL + 'UserPromptSubmit hook additional context:' + NL + remind + NL + '</system-reminder>')
+        if remind:
+            print('<system-reminder>' + NL + 'UserPromptSubmit hook additional context:' + NL + remind + NL + '</system-reminder>')
         return 0
     if len(argv) != 3 or argv[0] in ('-h', '--help'):
         print('사용: python _replay.py <답 폴더> <조건> <턴 목록>  |  python _replay.py --print-context <조건>')

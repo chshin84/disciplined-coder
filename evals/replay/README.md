@@ -32,10 +32,33 @@
 3. `bash scripts/eval_replay.sh evals/replay/turns-<이름>.txt <조건 A> <조건 B>` 로 세션 사본, 생성, 판정을 차례로 실행한다. 답은 `%USERPROFILE%\.dc-eval\replay\<이름>\`, 판정은 `%USERPROFILE%\.dc-eval\calib\<이름>\` 에 쌓인다.
 4. `bash scripts/eval_replay_report.sh %USERPROFILE%\.dc-eval\calib\<이름> <조건 A> <조건 B>` 로 집계하고 판독 페이지(`reading-<A>-<B>.html`)를 만든다. 사용자가 「결과 복사」로 넘긴 JSON 을 파일로 두고 `--reading <파일>` 을 붙여 다시 집계한다.
 
+## 평가단 투표
+
+두 답 중 사용자가 선호할 답을 Gemini 4 Neon 과 Fable 5.2 가 고르게 하는 방식이다(2026-12-24 사용자 지시). 위 절차 3의 답 폴더를 그대로 쓰고, Opus 5.5 판정과 따로 실행한다. 도구는 `scripts/_panel.py` 이고 읽는 상황의 문구는 그 파일의 `SITUATIONS` 가 소유한다.
+
+- 같은 질문을 반복하면 같은 표가 나오므로 평가자마다 읽는 상황과 보여 줄 맥락을 다르게 준다. 상황 4가지 × 모델 2개로 8명이고, 판정 기준은 모두 `scripts/judge_prompts.json` 의 다섯 축이다.
+- 평가자에게 조건 이름과 시험 목적을 알리지 않는다. 답은 「가」와 「나」로만 표시하고, 한 대화에서 절반은 반대 순서로 본다.
+- 평가자는 답마다 이어서 보낼 메시지를 먼저 쓰고 「가」·「나」·「차이 없음」 중 하나를 고른다.
+- 대화마다 유효표의 과반으로 결과 하나를 내고, 부호 검정의 표본은 대화 수다. 표 8개를 표본 8개로 세지 않는다.
+
+순서는 다음과 같다.
+
+1. 사용자가 판독한 턴으로 먼저 투표하고 `report ... --reading <판독 파일>` 을 실행한다. 사용자와 일치가 절반 미만인 평가자와 다른 평가자와 표가 모두 같은 평가자를 빼라고 알려 준다. 절반이라는 기준은 근거 없는 가정이다.
+2. 남은 평가자를 `--judges` 로 지정해 본 시험을 투표한다. 두 모델은 따로 실행해도 된다.
+3. `report` 로 전체, 상황별, 모델별 결과와 먼저 보인 답을 고른 비율을 본다.
+
+```
+PAR=6 python scripts/_panel.py vote <답 폴더> <투표 폴더> <A> <B> <턴 목록> --judges neon
+python scripts/_panel.py vote <답 폴더> <투표 폴더> <A> <B> <턴 목록> --judges fable
+python scripts/_panel.py report <투표 폴더> <A> <B> <턴 목록>
+```
+
+Neon 은 환경 변수나 저장소 `.env` 의 `GEMINI_API_KEY` 를 쓰고, 대화와 답이 Google 로 전송된다. 보내기 전에 키·메일·PC 사용자 이름을 가리지만 고객명이나 사내 수치는 가리지 않는다. Fable 은 구독 로그인으로 실행한다. 2026-12-24 가상 대화 4개로 확인했을 때 Neon 투표 한 건의 출력은 약 2,200토큰이었다.
+
 ## 실행 제약
 
 - 환경 변수 `REPLAY_BACKEND=api` 를 주면 생성과 판정을 claude -p 대신 Claude API(Messages API, `scripts/_claude_api.py`)로 한다. 자격 증명은 SDK 기본 순서(`ANTHROPIC_API_KEY`·`ant auth login`)를 따르고 없으면 저장소 `.env` 의 `ANTHROPIC_API_KEY` 를 읽는다. 이 경로는 `-tools` 조건을 지원하지 않는다(2026-12-15 사용자 지시로 추가).
-- 생성·판정 모델은 `claude-opus-5-5` 다. 응답에 다른 모델이 있으면 답이나 판정을 쓰지 않고 멈춘다. 응답에 모델 기록(`modelUsage`)이 없으면 그 턴만 쓰지 않고 다음 실행에서 다시 만든다.
+- 생성·판정 모델은 `claude-opus-5-5` 다(평가단 투표는 제외). 응답에 다른 모델이 있으면 답이나 판정을 쓰지 않고 멈춘다. 응답에 모델 기록(`modelUsage`)이 없으면 그 턴만 쓰지 않고 다음 실행에서 다시 만든다.
 - 동시 실행은 `PAR`(기본 2)개, 여유 메모리가 `MEM_MIN_GB`(기본 2.5) 미만이면 다음 턴을 미룬다(2026-11-16 메모리 부족으로 예약 작업이 두 번 중단된 뒤 정했다).
 - 같은 턴·같은 조건의 답과 같은 쌍의 판정은 다시 만들지 않는다. 표본은 턴 수로 늘린다(2026-10-18 사용자 지시).
 - 생성 세션의 설정 폴더는 `EVAL_TMP`(기본 `D:/dc-eval-tmp`) 아래 임시 폴더라 실제 `~/.claude` 와 분리된다. 그 상위 경로에 CLAUDE.md 가 있으면 `eval_replay.sh` 가 멈춘다.

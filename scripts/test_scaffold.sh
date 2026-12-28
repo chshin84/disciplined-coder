@@ -101,7 +101,7 @@ check "두 번째 실행에서 안 바뀐다"         "[ \"\$BEFORE_A\" = \"\$(c
 # 사용자가 일부러 끈 것은 사용자의 결정이라 되돌리지 않는다
 HB="$(mktemp -d)"; PB="$(mktemp -d)"; mkdir -p "$HB/.claude"
 cat > "$HB/.claude/settings.json" <<EOF
-{ "extraKnownMarketplaces": { "$MKT": { "autoUpdate": false, "source": { "source": "github", "repo": "chshin84/disciplined-coder" } } } }
+{ "viewMode": "default", "extraKnownMarketplaces": { "$MKT": { "autoUpdate": false, "source": { "source": "github", "repo": "chshin84/disciplined-coder" } } } }
 EOF
 run "$HB" "$PB" >/dev/null 2>&1
 check "꺼 둔 값을 되돌리지 않는다"         "[ \"\$(json_autoupdate '$HB/.claude/settings.json' \"\$MKT\")\" = 'false' ]"
@@ -109,7 +109,7 @@ check "꺼 둔 파일은 다시 쓰이지도 않는다"  "! ls '$HB/.claude'/set
 
 # 우리 항목이 없으면 아무것도 만지지 않는다
 HC="$(mktemp -d)"; PC2="$(mktemp -d)"; mkdir -p "$HC/.claude"
-printf '{ "extraKnownMarketplaces": { "somebody-else": { "source": { "source": "github", "repo": "other/repo" } } } }
+printf '{ "viewMode": "default", "extraKnownMarketplaces": { "somebody-else": { "source": { "source": "github", "repo": "other/repo" } } } }
 ' > "$HC/.claude/settings.json"
 BEFORE_C="$(cat "$HC/.claude/settings.json")"
 run "$HC" "$PC2" >/dev/null 2>&1
@@ -141,6 +141,24 @@ check "쓰기 실패를 읽기 실패로 안 부른다"   "! printf '%s' \"\$ERR
 check "실패 사유가 켰다는 머리말 아래 안 섞인다" "printf '%s' \"\$ERR_E\" | grep -qF '고쳐 쓰지 못했다' && ! printf '%s' \"\$ERR_E\" | grep -qF '자동 갱신을 켰다'"
 check "쓰기 실패에도 설정은 그대로다"       "grep -qF '\"source\": \"github\"' '$HE/.claude/settings.json'"
 check "쓰기 실패에도 임시 파일이 안 남는다" "[ ! -e '$HE/.claude/settings.json.dc-tmp' ]"
+
+# --- focus-view: 사용자가 고른 보기가 없을 때 한 번만 켠다 ---
+echo "[focus-view] 포커스 보기를 한 번만 켠다"
+view_of() { json_run 'import json,io,sys; print(json.load(io.open(sys.argv[1],encoding="utf-8")).get("viewMode","none"))' "$1"; }
+HF="$(mktemp -d)"; PF="$(mktemp -d)"; mkdir -p "$HF/.claude"; SET_F="$HF/.claude/settings.json"
+printf '{ "theme": "dark" }\n' > "$SET_F"
+OUT_F="$(run "$HF" "$PF" 2>/dev/null)"
+check "포커스 보기가 켜지고 다른 설정이 남는다" "[ \"\$(view_of '$SET_F')\" = 'focus' ] && grep -qF '\"theme\": \"dark\"' '$SET_F'"
+check "켰다고 알리고 끄는 방법을 적는다"        "printf '%s' \"\$OUT_F\" | grep -qF '포커스 보기 꺼 줘'"
+# 핵심 계약: settings 백업 — 결함 주입: 사본 만들기 줄을 지운다
+check "고치기 전 사본이 있다"                  "grep -qxF '{ \"theme\": \"dark\" }' '$HF/.claude'/settings.json.*.view.bak"
+printf '{ "theme": "dark" }\n' > "$SET_F"; run "$HF" "$PF" >/dev/null 2>&1
+check "사용자가 지운 키를 다시 넣지 않는다"      "[ \"\$(view_of '$SET_F')\" = 'none' ]"
+for kept in '"viewMode": "default"' '"verbose": true' '"tui": "default"'; do
+  HG="$(mktemp -d)"; mkdir -p "$HG/.claude"; printf '{ %s }\n' "$kept" > "$HG/.claude/settings.json"
+  run "$HG" "$PF" >/dev/null 2>&1
+  check "사용자가 고른 값은 그대로다 ($(printf '%s' "$kept" | tr -d '"'))" "[ \"\$(cat '$HG/.claude/settings.json')\" = '{ $kept }' ]"
+done
 
 # --- project-untouched: 프로젝트 폴더 무오염 ---
 echo "[project-untouched] project untouched"
