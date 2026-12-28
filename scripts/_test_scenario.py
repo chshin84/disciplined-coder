@@ -19,6 +19,8 @@ BASH = os.environ.get("DC_GIT_BASH", "C:/Program Files/Git/bin/bash.exe")
 if not os.path.exists(BASH):
     BASH = "bash"
 sys.stdout.reconfigure(encoding="utf-8")
+sys.path.insert(0, SD)
+import split_fixtures  # noqa: E402
 
 
 def ok(cond, msg):
@@ -320,6 +322,10 @@ def ran(proj, name):
 for sid, s in sorted(S["scenarios"].items()):
     fx = s.get("fixture")
     if not fx:
+        continue
+    absent = split_fixtures.missing(fx)
+    if absent:
+        print(f"  (skip) 픽스처 {sid}: 이 PC 에 원본이 없다 ({', '.join(absent)})")
         continue
     proj, cfg, pa = build(fx, sid + "-a")
     proj2, _, pb = build(fx, sid + "-b")

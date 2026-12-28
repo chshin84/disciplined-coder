@@ -139,8 +139,8 @@ check "참고서가 원칙의 모든 조항 ID 로 근거를 단다" "[ -z \"\$R
 # 자기시험 — 「행동」 절에 가짜 조항을 넣은 사본에서 그 ID 가 나와야 한다. 안 나오면 검사가 무의미하다.
 CANON_FAKE="$(mktemp)"; awk '{ print } $0 == "## 행동" { print ""; print "- **`FAKE-ID`** — x" }' "$CANON" > "$CANON_FAKE"
 check "근거 검사가 가짜 조항을 잡는다" "[[ \" \$(clause_ref_missing '$CANON_FAKE') \" == *' FAKE-ID '* ]]"
-check "에이전트원칙이 그 상세를 가리킨다"            "grep -qF 'domain-korean' \"$CANON\""
-check "에이전트원칙이 그 참고서를 가리킨다"   "grep -qF 'domain-discipline' \"$CANON\""
+# 원칙은 다른 프로젝트의 세션에도 실리고 거기에는 docs/ 가 없으므로, 참고서 위치는 저장소 CLAUDE.md 가 가리킨다.
+check "저장소 CLAUDE.md 가 두 참고서를 가리킨다" "grep -qF 'docs/domain-korean.md' \"$HERE/CLAUDE.md\" && grep -qF 'docs/domain-discipline.md' \"$HERE/CLAUDE.md\""
 
 echo "[출력 스타일 — 원칙 출력 머리 문장을 다시 싣는 운반자]"
 # 한국어 답 규칙의 주인은 원칙 「## 출력」 바로 아래 문장이고, 출력 스타일(output-styles/korean-concise.md)은 같은
@@ -676,15 +676,15 @@ STEM_BAD="$(for w in 판 담 걸 자리 부분 영역; do grep -E "^- .*\`$w\`" 
 check "한 글자 어간 행이 상시 보기에 금지할 뜻을 싣는다" "[ -z \"\$STEM_BAD\" ]"
 
 echo "[상시 지시 — 묻는 조건과 분량]"
-# 묻는 조건은 원칙 `ROLES` 만 소유한다. 조건 목록은 "그 결정이 … 중 하나인지" 문장에서 뽑는다.
-ASK_CONDS="$(grep -m1 -F '그 결정이 ' "$CANON" | sed 's/.*그 결정이 //; s/ 중 하나인지.*//; s/([^)]*)//g' | sed 's/, /\n/g' | sed 's/[[:space:]]*$//' || true)"
+# 묻는 조건은 원칙 `ASK-WHEN` 만 소유한다. 조건은 그 단락에서 `(1)` 처럼 번호를 붙인 항목이다.
+ASK_CONDS="$(grep -m1 -F -- '- **`ASK-WHEN`**' "$CANON" | grep -oE '\([0-9]+\) [^(]+' || true)"
 check "원칙에서 묻는 조건 낱말을 여럿 뽑는다" "[ \"\$(grep -c . <<<\"\$ASK_CONDS\")\" -gt 1 ]"
 # 원칙 합계 상한은 spec 2026-11-13-v2-rebuild-design 「완료 기준」의 값이다.
 ALWAYS_N="$(cat "$CANON" "$VIEW" | LC_ALL=C.UTF-8 wc -m | tr -d ' ')"
 echo "    원칙 사본과 상시 보기 합계 $ALWAYS_N 자"
 check "원칙 사본과 상시 보기의 합이 9,600자 미만이다" "[ -s \"\$VIEW\" ] && [ \"\$ALWAYS_N\" -lt 9600 ]"
 
-check "원칙 ROLES 에 '실행 전에 묻' 이 있다" "sed -n '/\`ROLES\`/,/\`REVERSIBLE\`/p' \"\$CANON\" | grep -qF '실행 전에 묻'"
+check "원칙 ASK-WHEN 이 실행 전에 물으라고 지시한다" "grep -F -- '- **\`ASK-WHEN\`**' \"\$CANON\" | grep -qE '실행 전에 (사용자에게 )?물어라'"
 
 echo "[스킬 description — 호출 조건만 짧게]"
 # description 은 모든 세션에 실리므로 짧을수록 다른 지시가 덜 밀린다. 기준은 v2 설계 때의 합계 2,002자다
