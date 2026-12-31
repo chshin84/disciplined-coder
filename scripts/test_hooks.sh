@@ -381,7 +381,7 @@ check "hooks.json 명령 경로가 모두 실재한다" "[ -z \"\$missing\" ]"
 # 남는 훅 목록은 이 배열 하나다. 개수를 따로 적지 않고 배열과 배선의 연결 목록을 통째로 대조한다.
 KEEP_HOOKS=(scaffold.sh copy_rules_sessionstart.sh readonly_pretooluse.sh
             spec_review_posttooluse.sh doc_word_posttooluse.sh
-            stop_gates.sh)
+            skill_check_userpromptsubmit.sh stop_gates.sh)
 WIRED_LIST="$(json_run 'import json,sys; d=json.load(open(sys.argv[1],encoding="utf-8"))["hooks"]; print("\n".join(h["command"].rsplit("/",1)[-1].rstrip("\"") for ev in d.values() for g in ev for h in g["hooks"]))' "$HJ" | tr -d '\r' | sort)"
 KEEP_LIST="$(printf '%s\n' "${KEEP_HOOKS[@]}" | sort)"
 check "hooks.json 연결 수가 남는 훅 목록과 같다" "[ \"\$WIRED_LIST\" = \"\$KEEP_LIST\" ]"
@@ -487,6 +487,7 @@ mkdir -p "$G4/docs/superpowers/specs"; printf 'old draft\n' > "$G4/docs/superpow
 stop "{\"cwd\":\"$G4\"}" | htext > "$HB/stop_gates.txt" || true
 printf '%s' "$DWW_OUT" | htext > "$HB/doc_word.txt" || true
 rpre "$(J "$RO/sealed.md")" | htext > "$HB/readonly.txt" || true
+printf '' | bash "$HERE/hooks/skill_check_userpromptsubmit.sh" | htext > "$HB/skill_check.txt" || true
 # scaffold 의 stdout 은 SessionStart 맥락으로 Claude 에게 간다. 두 번째 실행의 출력(핸드오프·플러그인 알림)을 본다 —
 # 첫 실행은 원칙과 목록 전문을 싣는데 그 검사는 test_docs_drift.sh 가 맡는다. 홈은 모두 임시 폴더로 돌린다.
 HSC="$(mktemp -d)"; PSC="$(mktemp -d)"; printf '# 인계\n' > "$PSC/HANDOFF-x.md"
@@ -538,7 +539,13 @@ EOF
 check "배선된 스크립트가 모두 머리 주석을 둔다" "[ -z \"\$HOOK_NOHEAD\" ]"
 
 
-# 매 턴 알림은 2026-12-26 시험에서 효과가 없어 지웠다(docs/domain-korean.md 「대화 답 리마인더」). 근거 없이 되살리면 여기서 실패한다.
-check "매 메시지에 지시를 붙이는 훅이 없다" "! grep -q UserPromptSubmit \"\$HERE/hooks/hooks.json\""
+echo "[skill-check]"
+SC="$HERE/hooks/skill_check_userpromptsubmit.sh"
+sc() { printf '{"hook_event_name":"UserPromptSubmit","prompt":"%s"}' "$1" | bash "$SC"; }
+check "사용자 메시지에 올바른 UserPromptSubmit JSON 을 붙인다" "out=\"\$(sc '이 <task-notification> 은 뭐야')\" && json_valid_stdin <<<\"\$out\" && grep -qF '\"additionalContext\":\"작업을' <<<\"\$out\" && grep -qF '\"hookEventName\":\"UserPromptSubmit\"' <<<\"\$out\""
+for p in '<task-notification>' '<agent-message from=' '<cross-session-message from=' 'Another Claude session sent a message:' '[SYSTEM NOTIFICATION - NOT USER INPUT]'; do
+  check "자동 메시지에는 붙이지 않는다: ${p:0:24}" "out=\"\$(sc '$p')\" && [ -z \"\$out\" ]"
+done
+check "빈 표준 입력에도 0 으로 끝난다" "printf '' | bash \"\$SC\" >/dev/null"
 
 echo "----"; echo "PASS=$pass FAIL=$fail"; [ "$fail" -eq 0 ]
